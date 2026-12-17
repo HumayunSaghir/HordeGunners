@@ -95,16 +95,19 @@ const FX = {
   },
   flameMuzzle(x, y, z) { if (Math.random() < 0.5) this.add(this.glow, x, y, z - 0.1, 0, 0, -3, 0.07, 0.6, 0.3, 0xfff0a0, 0xff7020) },
   // Flamethrower bullets are drawn directly as fire (one frame each).
-  flameBullet(x, y, z, t) {
+  flameBullet(x, y, z, t, vx, vz) {
     const G = this.glow
-    if (G.imm >= this.immCap) return
-    const i = this.glowCap + G.imm++
-    const s = 0.35 + t * 1.6, fade = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85
-    const r = 1, g = 0.85 - t * 0.6, b = 0.45 - t * 0.45
-    G.pos[i * 3] = x; G.pos[i * 3 + 1] = y + t * 0.6; G.pos[i * 3 + 2] = z
-    G.tint[i * 4] = r; G.tint[i * 4 + 1] = g; G.tint[i * 4 + 2] = Math.max(b, 0.02); G.tint[i * 4 + 3] = Math.max(fade, 0) * 0.85
-    G.size[i] = s
-    if (t > 0.55 && Math.random() < 0.04) this.add(this.smoke, x, y + 0.5, z, U.rand(-0.3, 0.3), 1.2, 0, 0.9, 0.6, 1.8, 0x3a2a2a, 0x2a2224, 0, 0.5, 0.35)
+    // Two overlapping blobs per flame bullet make a continuous stream: white-hot core, orange, then red.
+    for (let k = 0; k < 2; k++) {
+      if (G.imm >= this.immCap) return
+      const i = this.glowCap + G.imm++, back = k * 0.022
+      const tt = Math.max(0, t - k * 0.04)
+      const s = 0.55 + tt * 2.6, fade = tt < 0.1 ? 0.6 + tt * 4 : 1 - (tt - 0.1) / 0.9
+      G.pos[i * 3] = x - vx * back; G.pos[i * 3 + 1] = y + tt * 0.9; G.pos[i * 3 + 2] = z - vz * back
+      G.tint[i * 4] = 1; G.tint[i * 4 + 1] = Math.max(0.15, 0.95 - tt * 0.95); G.tint[i * 4 + 2] = Math.max(0.03, 0.7 - tt * 1.6); G.tint[i * 4 + 3] = Math.max(fade, 0) * 1.25
+      G.size[i] = s
+    }
+    if (t > 0.55 && Math.random() < 0.03) this.add(this.smoke, x, y + 0.6, z, U.rand(-0.3, 0.3), 1.2, 0, 0.9, 0.6, 1.8, 0x3a2a2a, 0x2a2224, 0, 0.5, 0.3)
   },
   spark(x, y, z, color) {
     const G = this.glow

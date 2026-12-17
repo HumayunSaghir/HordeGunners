@@ -377,6 +377,8 @@ const Game = {
       const swap = n === 1 ? false : r() < 0.5
       ev.push({ t, k: 'gate', left: swap ? add : mul, right: swap ? mul : add })
     })
+    // Keep crates out of gates: a crate never arrives within 3.5 s of a gate.
+    for (const c of ev) if (c.k === 'crate' && c.z <= -55) for (const t of gt) if (Math.abs(c.t - t) < 3.5) c.t = t + 3.5
     ev.sort((a, b) => a.t - b.t)
     return {
       n, dur, ev, hpMul, bossHp: n === 1 ? 45 : Math.round(60 * Math.pow(1.25, n - 1)), spdMul: Math.min(1.3, 1 + 0.025 * (n - 1)),
@@ -498,7 +500,7 @@ const Game = {
 
   hitZombie(zb, dmg, knock, w) {
     if (!zb.alive) return
-    zb.hp -= dmg; zb.flash = 0.06
+    zb.hp -= dmg; zb.flash = w === 4 ? Math.max(zb.flash, 0.02) : 0.06
     zb.z -= knock * (zb.type === 2 ? 0.25 : 1)
     if (w === 4) zb.burn = 0.8
     zb.acc += dmg

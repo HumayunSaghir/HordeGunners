@@ -9,7 +9,7 @@ async function launch(opts = {}) {
 }
 function watch(p, errs) {
   p.on('pageerror', e => errs.push('PAGEERROR ' + e.message))
-  p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') { const t = m.text(); if (!/GPU stall|GL Driver Message|Automatic fallback to software WebGL/.test(t)) errs.push(m.type() + ': ' + t.slice(0, 300)) } })
+  p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') { const t = m.text(); if (!/GPU stall|GL Driver Message|Automatic fallback to software WebGL/.test(t) && !(/status of 404/.test(t) && /favicon\.ico/.test(m.location().url || ''))) errs.push(m.type() + ': ' + t.slice(0, 300)) } })
 }
 const ready = p => p.waitForFunction(() => typeof Game !== 'undefined' && Game.state === 'menu', null, { timeout: 90000 })
 // The scripted player: picks the best spot across the road every frame (crates, gates, dodging rocks,

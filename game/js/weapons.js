@@ -156,7 +156,7 @@ const Bullets = {
     let m = 0
     for (let k = 0; k < B.n; k++) {
       const i = B.list[k], w = B.w[i]
-      if (w === 4) { FX.flameBullet(B.x[i], B.y[i], B.z[i], B.age[i] / B.life[i]); continue }
+      if (w === 4) { FX.flameBullet(B.x[i], B.y[i], B.z[i], B.age[i] / B.life[i], B.vx[i], B.vz[i]); continue }
       const W = WEAPONS[w], sp = Math.hypot(B.vx[i], B.vz[i]) || 1, dx = B.vx[i] / sp, dz = B.vz[i] / sp
       const len = Math.min(W.len, B.age[i] * sp + 0.05), th = w === 2 ? 0.1 : 0.12, o = m * 16
       e[o] = dz * th; e[o + 1] = 0; e[o + 2] = -dx * th; e[o + 3] = 0
