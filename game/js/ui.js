@@ -47,7 +47,7 @@ const Icons = {
 
 const UI = {
   current: null, hintText: null, g: null, w: 1, h: 1, pr: 1, s: 1,
-  floats: [], _v: null, _hudTick: 0, _lastCoins: -1, _lastProg: -1,
+  floats: [], activeFloats: 0, _v: null, _hudTick: 0, _lastCoins: -1, _lastProg: -1,
 
   init() {
     this._v = new T.Vector3()
@@ -230,6 +230,7 @@ const UI = {
     f.on = true; f.text = text; f.x = x + U.rand(-0.25, 0.25); f.y = y; f.z = z; f.color = color; f.scale = scale || 1; f.t = 0; f.life = coin ? 0.8 : 0.7; f.coin = !!coin
   },
   dmgNum(v, x, y, z, big) {
+    if (this.activeFloats > 26) return // keep the screen readable in big fights
     const txt = String(Math.max(1, Math.round(v * 10))) // shown ×10: bigger numbers feel better
     this.floatText(txt, x, y, z, big ? '#ffe08a' : '#ffffff', big ? 1.25 : 0.8)
   },
@@ -307,8 +308,10 @@ const UI = {
     // Floating numbers.
     const dt = Math.min(0.05, G.state === 'play' ? 1 / 60 : 0)
     g.textAlign = 'center'; g.textBaseline = 'middle'
+    let active = 0
     for (const f of this.floats) {
       if (!f.on) continue
+      active++
       f.t += dt; if (f.t >= f.life) { f.on = false; continue }
       if (!this.project(f.x, f.y + f.t * 1.6, f.z, cam)) continue
       const p = f.t / f.life, a = p > 0.6 ? 1 - (p - 0.6) / 0.4 : 1, sz = Math.round(18 * s * f.scale * (p < 0.15 ? 0.7 + p * 2 : 1))
@@ -318,6 +321,7 @@ const UI = {
       g.fillStyle = f.color; g.fillText(f.text, this._v.x, this._v.y)
     }
     g.globalAlpha = 1
+    this.activeFloats = active
   },
 }
 

@@ -36,7 +36,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .btn.sec { background: linear-gradient(#5a4a7c, #3c2e5a); }
 .btn.reward { background: linear-gradient(#9a72ff, #6a3ae8); box-shadow: 0 4px 0 #3a1a90, 0 6px 14px #0006; text-transform: none; font-family: var(--font); font-weight: 900; }
 .btn.small { min-height: 44px; font-size: .8em; padding: .5em 1em; }
-.btn.link { background: none; box-shadow: none; text-decoration: underline; font-size: .85em; opacity: .85; min-height: 44px; }
+.btn.link { background: none; box-shadow: none; text-decoration: underline; font-size: .85em; opacity: .85; min-height: 48px; }
 .btn.buy { background: linear-gradient(#ffd23a, #f0a81a); color: #3a2208; box-shadow: 0 4px 0 #9a5a10, 0 6px 12px #0005; }
 .ibtn { width: 48px; height: 48px; border-radius: 14px; background: #0007; border: 2px solid #fff3; display: grid; place-items: center; }
 .pauseicon { width: 16px; height: 18px; border-left: 5px solid #fff; border-right: 5px solid #fff; }
@@ -123,11 +123,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 /* settings */
 .srow { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
 .srow.col { flex-direction: column; align-items: stretch; }
-.srow input[type=range] { flex: 1; max-width: 220px; height: 36px; accent-color: var(--orange); }
+.srow input[type=range] { flex: 1; max-width: 220px; height: 48px; accent-color: var(--orange); touch-action: pan-x; }
 .btn.toggle { min-width: 96px; }
 .btn.toggle.off { background: linear-gradient(#5a4a5a, #3a2e3a); }
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.seg button { min-height: 44px; border-radius: 10px; background: #0005; border: 2px solid #fff2; font-weight: 900; font-size: .85em; }
+.seg button { min-height: 48px; border-radius: 10px; background: #0005; border: 2px solid #fff2; font-weight: 900; font-size: .85em; }
 .seg button.on { background: var(--orange); border-color: #fff8; color: #2a1004; }
 .snote { font-size: .75em; opacity: .7; min-height: 1em; }
 
@@ -149,4 +149,16 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   .logo { font-size: clamp(36px, 14vh, 80px); }
   .btn.play { min-height: 60px; font-size: 1.6em; }
   #banner { top: 24%; }
+}
+
+/* small phones: keep every upgrade row on one line */
+@media (max-width: 480px) {
+  .panel { padding: 14px; gap: 10px; }
+  .urow { padding: 8px; gap: 8px; flex-wrap: nowrap; }
+  .uicon { width: 40px; height: 40px; }
+  .uinfo { min-width: 0; }
+  .uinfo b { font-size: .92em; }
+  .ubtns { grid-auto-flow: row; }
+  .ubtns .btn { min-width: 96px; font-size: .85em; }
+  .ubtns .btn.reward { font-size: .72em; }
 }

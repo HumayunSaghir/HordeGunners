@@ -109,7 +109,7 @@ const Game = {
     // Portrait: a steeper view that fills the tall screen with the road and the horde.
     // Landscape: a lower view with the road centred and scenery around it.
     const portrait = aspect < 0.9
-    this.camBase = portrait ? { y: 12.2, z: 8.2, ty: 0, tz: -12.5, fov: 62 } : { y: 8.6, z: 9.2, ty: 0.5, tz: -15, fov: 50 }
+    this.camBase = portrait ? { y: 12.2, z: 8.2, ty: 0, tz: -12.5, fov: 62 } : { y: 9.6, z: 10.6, ty: 0, tz: -12, fov: 48 }
     cam.fov = this.camBase.fov
     const dist = Math.hypot(this.camBase.y, this.camBase.z), halfW = 6.4
     const need = halfW / (Math.tan(cam.fov * Math.PI / 360) * aspect)
@@ -368,7 +368,7 @@ const Game = {
     }
     // Bonus gates.
     const gt = n === 1 ? [10, 26] : []
-    if (n > 1) for (let t = 7 + R(0, 3); t < dur - 6; t += R(13, 17)) gt.push(t)
+    if (n > 1) for (let t = 7 + R(0, 3); t < dur - 22; t += R(12, 16)) gt.push(t) // gates must pass before the boss stops the road
     gt.forEach((t, i) => {
       const big = n >= 4 && r() < 0.4
       const mul = { kind: 'mul', v: big ? 3 : 2, label: big ? '×3' : '×2' }
@@ -504,7 +504,7 @@ const Game = {
     zb.z -= knock * (zb.type === 2 ? 0.25 : 1)
     if (w === 4) zb.burn = 0.8
     zb.acc += dmg
-    if (this.clock - zb.numT > 0.22 || zb.hp <= 0) { UI.dmgNum(zb.acc, zb.x, 2.2 * zb.scale, zb.z); zb.acc = 0; zb.numT = this.clock }
+    if (this.clock - zb.numT > 0.3 || zb.hp <= 0) { UI.dmgNum(zb.acc, zb.x, 2.2 * zb.scale, zb.z); zb.acc = 0; zb.numT = this.clock }
     if (w !== 4 && Math.random() < 0.5) FX.spark(zb.x, 1.3 * zb.scale, zb.z + 0.3)
     Sound.hit()
     if (zb.hp <= 0) this.killZombie(zb)
@@ -515,7 +515,7 @@ const Game = {
     Sound.kill()
     if (noCoin) return
     this.run.kills++; this.run.coins += zb.coin
-    if (zb.type === 2 || Math.random() < 0.35) UI.floatText('+' + zb.coin, zb.x, 2.6 * zb.scale, zb.z, '#ffd23a', 1, true)
+    if (zb.type === 2 || Math.random() < 0.25) UI.floatText('+' + zb.coin, zb.x, 2.6 * zb.scale, zb.z, '#ffd23a', 1, true)
     if (zb.type === 2) { FX.coins(zb.x, 1.5, zb.z, 6); Sound.coin() }
   },
 
@@ -624,7 +624,7 @@ const Game = {
     }
     // Walk toward the squad and drift toward its side of the road.
     const speed = Math.min(1.5, 0.85 + 0.05 * n)
-    if (b.z < SQUAD_Z - 2.4) b.z += speed * h * (b.windT > 0 ? 0.3 : 1)
+    if (b.z < SQUAD_Z - 3.4) b.z += speed * h * (b.windT > 0 ? 0.3 : 1)
     b.x = U.clamp(b.x + U.clamp(this.squadX - b.x, -1, 1) * 0.6 * h, -3.5, 3.5)
     b.grp.position.set(b.x, 0, b.z)
     b.mat.userData.uAnim.value.set(0, b.windT > 0 ? 0.5 : 3.2, b.flash * 0.8)
@@ -654,7 +654,7 @@ const Game = {
       if (b.minionT <= 0) { b.minionT = L.minionT; Ents.spawnZombie(Math.random() < 0.3 ? 1 : 0, U.rand(-4.4, 4.4), -60, L.hpMul) }
     }
     // Reaching the squad: heavy blows.
-    if (b.z >= SQUAD_Z - 2.6) {
+    if (b.z >= SQUAD_Z - 3.6) {
       b.contactT -= h
       if (b.contactT <= 0) {
         b.contactT = 0.6
@@ -673,7 +673,7 @@ const Game = {
     if (!b || !b.alive || b.dying > 0) return
     b.hp -= dmg; b.flash = 0.08
     b.acc = (b.acc || 0) + dmg
-    if (this.clock - (b.numT || 0) > 0.15) { UI.dmgNum(b.acc, x + U.rand(-1, 1), 6 + U.rand(0, 1.5), b.z, true); b.acc = 0; b.numT = this.clock }
+    if (this.clock - (b.numT || 0) > 0.25) { UI.dmgNum(b.acc, b.x + U.rand(-1.5, 1.5), 7.5 + U.rand(0, 1.5), b.z, true); b.acc = 0; b.numT = this.clock }
     if (w !== 4 && Math.random() < 0.5) FX.spark(x, U.rand(2, 5), b.z + 1.6)
     if (w === 4 && Math.random() < 0.2) FX.fire(x, U.rand(2, 5), b.z + 1.4, 1.2)
     Sound.hit()

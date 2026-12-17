@@ -303,10 +303,10 @@ const Ents = {
     const arm = new T.Group(), armMesh = new T.Mesh(this.bossArm, mat)
     arm.position.set(0.82, 1.75, 0.02); arm.add(armMesh)
     grp.add(body); grp.add(arm)
-    const scale = 3.1
+    const scale = 3.7
     grp.scale.setScalar(scale); grp.position.set(0, 0, z)
     this.scene.add(grp)
-    this.boss = { grp, mat, arm, x: 0, z, hp, max: hp, alive: true, name, scale, throwT: 3, windT: 0, flash: 0, dying: 0, r: 1.5, enterT: 0, contactT: 0, aimX: 0 }
+    this.boss = { grp, mat, arm, x: 0, z, hp, max: hp, alive: true, name, scale, throwT: 3, windT: 0, flash: 0, dying: 0, r: 1.8, enterT: 0, contactT: 0, aimX: 0 }
     return this.boss
   },
   removeBoss() {
