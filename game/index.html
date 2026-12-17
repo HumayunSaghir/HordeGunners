@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Horde Gunners</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1b1028">
+<meta name="description" content="Lead a squad of gunners down a ruined road against the zombie horde.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>
+  /* Loading screen styles inline so it paints before anything else downloads. */
+  #loading{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 70%,#7a3048 0%,#2a1430 55%,#140a1c 100%);color:#fff;font:800 16px/1.2 "Trebuchet MS","Segoe UI",Roboto,Arial,sans-serif;transition:opacity .4s}
+  #loading .lt{font:900 clamp(34px,9vw,72px)/0.95 "Arial Black","Segoe UI Black","Trebuchet MS",sans-serif;text-align:center;letter-spacing:.02em;color:#ffcf4a;text-shadow:0 4px 0 #a2361e,0 8px 24px #000a}
+  #loading .lt span{display:block;color:#fff;text-shadow:0 4px 0 #5a2a78,0 8px 24px #000a}
+  #loading .lb{width:min(70vw,360px);height:14px;border-radius:9px;background:#0007;border:2px solid #fff3;overflow:hidden}
+  #loading .lf{height:100%;width:3%;border-radius:9px;background:linear-gradient(90deg,#ff9a2e,#ffd23a);transition:width .25s}
+  #loading .lm{opacity:.8;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div id="loading"><div class="lt">HORDE<span>GUNNERS</span></div><div class="lb"><div class="lf" id="lf"></div></div><div class="lm" id="lm">Loading</div></div>
+<script>
+  // Loading progress: scripts report as they arrive, then the game reports its build steps.
+  var LP = {
+    n: 0, total: 11,
+    set: function (f, m) { var e = document.getElementById('lf'); if (e) e.style.width = Math.round(f * 100) + '%'; if (m) { var t = document.getElementById('lm'); if (t) t.textContent = m } },
+    tick: function () { this.n++; this.set(0.05 + 0.6 * this.n / this.total) },
+    frame: function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0) }) }) },
+    done: function () { var e = document.getElementById('loading'); if (!e) return; e.style.opacity = '0'; setTimeout(function () { e.remove() }, 450) },
+    fail: function (msg) { var t = document.getElementById('lm'); if (t) { t.textContent = msg; t.style.textTransform = 'none'; t.style.maxWidth = '80vw'; t.style.textAlign = 'center' } }
+  }
+</script>
+
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div id="stage"></div>
+  <canvas id="hud2d"></canvas>
+
+  <div id="hud" hidden>
+    <div class="topbar">
+      <button id="bPause" class="ibtn" aria-label="Pause"><i class="pauseicon"></i></button>
+      <div class="lvlbox">
+        <div class="lvl" id="hLevel">LEVEL 1</div>
+        <div class="prog"><div class="pf" id="hProg"></div><i class="skull"></i></div>
+      </div>
+      <div class="coinbox"><i class="coin"></i><span id="hCoins">0</span></div>
+    </div>
+    <div id="bossbar" hidden><div class="bname" id="bossName">BOSS</div><div class="bb"><div class="bf" id="bossFill"></div></div></div>
+    <div id="wtag"><canvas id="wIcon" width="64" height="64"></canvas><div><b id="wName">PISTOL</b><small id="sqCount">1 gunner</small></div></div>
+    <div id="hint" hidden><div class="hand" id="hintHand"></div><span id="hintText"></span></div>
+    <div id="banner"></div>
+  </div>
+
+  <div id="menu" class="screen" hidden>
+    <div class="mtop"><div class="coinbox"><i class="coin"></i><span id="mCoins">0</span></div></div>
+    <div class="logo"><span class="l1">HORDE</span><span class="l2">GUNNERS</span></div>
+    <div class="mmid">
+      <div class="mlevel">LEVEL <b id="mLevel">1</b></div>
+      <button id="bPlay" class="btn play">PLAY</button>
+      <div class="mrow">
+        <button id="bHangar" class="btn sec">UPGRADES<i class="badge" id="upBadge" hidden>!</i></button>
+      </div>
+      <div class="msub" id="mSub">Squad 1 · Pistol</div>
+    </div>
+    <div class="mfoot">
+      <button id="bSettings" class="btn small">Settings</button>
+      <button id="bCredits" class="btn small">Credits</button>
+    </div>
+  </div>
+
+  <div id="hangar" class="screen dim" hidden>
+    <div class="panel wide">
+      <div class="phead"><h2>UPGRADES</h2><div class="coinbox"><i class="coin"></i><span id="gCoins">0</span></div></div>
+      <div class="ulist scroll" id="ulist">
+        <div class="urow" id="uRecruit">
+          <canvas class="uicon" data-icon="shooter" width="96" height="96"></canvas>
+          <div class="uinfo"><b>Recruit a gunner</b><small id="uRecruitInfo">Squad 1 / 6</small></div>
+          <div class="ubtns"><button class="btn buy" id="buyRecruit"><i class="coin"></i><span>50</span></button><button class="btn reward" id="adRecruit">🎬 Free for 1 level</button></div>
+        </div>
+        <div class="urow">
+          <canvas class="uicon" data-icon="damage" width="96" height="96"></canvas>
+          <div class="uinfo"><b>Damage</b><small id="uDmgInfo">Level 0</small></div>
+          <div class="ubtns"><button class="btn buy" id="buyDmg"><i class="coin"></i><span>35</span></button></div>
+        </div>
+        <div class="urow">
+          <canvas class="uicon" data-icon="rate" width="96" height="96"></canvas>
+          <div class="uinfo"><b>Fire rate</b><small id="uRateInfo">Level 0</small></div>
+          <div class="ubtns"><button class="btn buy" id="buyRate"><i class="coin"></i><span>45</span></button></div>
+        </div>
+        <div class="urow">
+          <canvas class="uicon" data-icon="weapon" width="96" height="96"></canvas>
+          <div class="uinfo"><b>Starting weapon</b><small id="uWpnInfo">Pistol</small></div>
+          <div class="ubtns"><button class="btn buy" id="buyWpn"><i class="coin"></i><span>120</span></button></div>
+        </div>
+      </div>
+      <div class="pfoot"><button class="btn sec" id="gBack">Back</button><button class="btn primary" id="gPlay">PLAY</button></div>
+    </div>
+  </div>
+
+  <div id="pause" class="screen dim" hidden>
+    <div class="panel">
+      <h2>PAUSED</h2>
+      <button class="btn primary" id="pResume">RESUME</button>
+      <button class="btn sec" id="pSettings">Settings</button>
+      <button class="btn sec" id="pQuit">Quit to menu</button>
+    </div>
+  </div>
+
+  <div id="settings" class="screen dim" hidden>
+    <div class="panel">
+      <h2>SETTINGS</h2>
+      <div class="srow"><span>Sound</span><button class="btn toggle" id="sSound">ON</button></div>
+      <div class="srow"><span>Music</span><input type="range" id="sMusic" min="0" max="100"></div>
+      <div class="srow"><span>Effects</span><input type="range" id="sSfx" min="0" max="100"></div>
+      <div class="srow col"><span>Graphics</span>
+        <div class="seg" id="sQuality"><button data-q="-1">Auto</button><button data-q="0">Low</button><button data-q="1">Medium</button><button data-q="2">High</button></div>
+      </div>
+      <div class="snote" id="sNote"></div>
+      <button class="btn primary" id="sBack">Done</button>
+    </div>
+  </div>
+
+  <div id="credits" class="screen dim" hidden>
+    <div class="panel">
+      <h2>CREDITS</h2>
+      <div class="ctext scroll">
+        <p><b>Horde Gunners</b><br>Original game: design, code, 3D models, effects and synthesised sound made for this game.</p>
+        <p><b>Third-party code</b><br>three.js r160 — 3D library<br>Copyright © 2010-2023 three.js authors<br>MIT License</p>
+        <pre id="mitText">Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre>
+      </div>
+      <button class="btn primary" id="cBack">Back</button>
+    </div>
+  </div>
+
+  <div id="dead" class="screen dim" hidden>
+    <div class="panel">
+      <h2 class="red">SQUAD DOWN!</h2>
+      <p class="ptext">Watch a short ad to get your squad back on its feet?</p>
+      <div class="pair"><button class="btn reward" id="dRevive">🎬 Revive</button><button class="btn sec" id="dGiveUp">No thanks</button></div>
+    </div>
+  </div>
+
+  <div id="results" class="screen dim" hidden>
+    <div class="panel">
+      <h2 id="rTitle">LEVEL 1 CLEARED!</h2>
+      <div class="rlines" id="rLines"></div>
+      <div class="rtotal"><i class="coin big"></i><span id="rTotal">+0</span></div>
+      <div class="pair" id="rPair"><button class="btn reward" id="rDouble">🎬 Double coins</button><button class="btn sec" id="rUpg">Upgrades</button></div>
+      <button class="btn primary" id="rNext">NEXT LEVEL</button>
+      <button class="btn link" id="rMenu">Main menu</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script defer src="three.min.js" onload="LP.tick()"></script>
+<script defer src="js/util.js" onload="LP.tick()"></script>
+<script defer src="js/input.js" onload="LP.tick()"></script>
+<script defer src="js/audio.js" onload="LP.tick()"></script>
+<script defer src="js/world.js" onload="LP.tick()"></script>
+<script defer src="js/entities.js" onload="LP.tick()"></script>
+<script defer src="js/weapons.js" onload="LP.tick()"></script>
+<script defer src="js/effects.js" onload="LP.tick()"></script>
+<script defer src="js/ui.js" onload="LP.tick()"></script>
+<script defer src="js/portal.js" onload="LP.tick()"></script>
+<script defer src="js/game.js" onload="LP.tick()"></script>
+</body>
+</html>

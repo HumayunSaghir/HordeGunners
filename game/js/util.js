@@ -1,0 +1,88 @@
+// Shared helpers, the safe storage wrapper and the save game.
+'use strict'
+const GAME_TITLE = 'Horde Gunners'
+const SAVE_KEY = 'hordegunners_v1'
+
+const U = {
+  clamp: (v, a, b) => v < a ? a : v > b ? b : v,
+  lerp: (a, b, t) => a + (b - a) * t,
+  rand: (a, b) => a + Math.random() * (b - a),
+  randi: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),
+  pick: a => a[Math.random() * a.length | 0],
+  // Frame-rate independent smoothing toward b.
+  damp: (a, b, k, dt) => b + (a - b) * Math.exp(-k * dt),
+  fmt(n) {
+    n = Math.floor(n)
+    if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M'
+    if (n >= 1e5) return Math.round(n / 1e3) + 'k'
+    return String(n)
+  },
+  // Small deterministic random generator (xorshift32), used for level layouts.
+  rng(seed) {
+    let s = (seed >>> 0) || 1
+    return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 }
+  },
+  $: s => document.querySelector(s),
+  $$: s => document.querySelectorAll(s),
+  now: () => performance.now() / 1000,
+}
+
+// localStorage can throw (incognito, blocked cookies, sandboxed iframes): never let it break the game.
+const Store = {
+  get(k) { try { return window.localStorage.getItem(k) } catch (e) { return null } },
+  set(k, v) { try { window.localStorage.setItem(k, v) } catch (e) { } },
+}
+
+const SAVE_DEFAULTS = {
+  v: 1,
+  level: 1,          // next level to play
+  best: 1,           // highest level reached
+  coins: 0,
+  squad: 1,          // permanent squad size (1..6)
+  dmgLv: 0,          // permanent damage upgrades
+  rateLv: 0,         // permanent fire-rate upgrades
+  weaponLv: 0,       // starting weapon (0 pistol .. 4 flamethrower)
+  kills: 0,
+  sound: true,       // the game's own sound toggle
+  music: 0.55,
+  sfx: 0.9,
+  quality: -1,       // -1 = automatic, 0 low, 1 medium, 2 high
+  tut: 0,            // tutorial steps already shown (bit flags)
+  plays: 0,
+}
+const SAVE_LIMITS = {
+  level: [1, 9999], best: [1, 9999], coins: [0, 1e12], squad: [1, 6], dmgLv: [0, 60], rateLv: [0, 40],
+  weaponLv: [0, 4], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
+}
+
+const Save = {
+  d: Object.assign({}, SAVE_DEFAULTS),
+  // Copies the known fields of obj into the save, ignoring anything malformed.
+  adopt(obj) {
+    if (!obj || typeof obj !== 'object') return
+    for (const k in SAVE_DEFAULTS) {
+      if (!(k in obj)) continue
+      const def = SAVE_DEFAULTS[k], v = obj[k]
+      if (typeof def === 'boolean') { if (typeof v === 'boolean') this.d[k] = v; continue }
+      if (typeof def === 'number') {
+        const n = Number(v)
+        if (!Number.isFinite(n)) continue
+        const lim = SAVE_LIMITS[k]
+        this.d[k] = lim ? U.clamp(n, lim[0], lim[1]) : n
+        if (k !== 'music' && k !== 'sfx') this.d[k] = Math.floor(this.d[k])
+      }
+    }
+    if (this.d.best < this.d.level) this.d.best = this.d.level
+  },
+  load() {
+    const s = Store.get(SAVE_KEY)
+    if (s) { try { this.adopt(JSON.parse(s)) } catch (e) { } }
+  },
+  json() { return JSON.stringify(this.d) },
+  write() {
+    const j = this.json()
+    Store.set(SAVE_KEY, j)
+    if (typeof Portal !== 'undefined') Portal.persist(j)
+  },
+  reset() { this.d = Object.assign({}, SAVE_DEFAULTS); this.write() },
+}
