@@ -360,7 +360,7 @@ const Game = {
     } else {
       const pool = ['rate', 'damage', 'shooter', 'heal', 'grenade', 'rate', 'damage', 'weapon']
       let side = r() < 0.5 ? -1 : 1, i = 0
-      for (let t = 1.5; t < dur - 5; t += R(7.5, 10), i++) {
+      for (let t = 1.5; t < dur - 12; t += R(7.5, 10), i++) {
         const reward = i === 0 ? 'weapon' : pool[Math.floor(r() * pool.length)]
         ev.push({ t, k: 'crate', x: side * R(2.9, 3.5), z: i === 0 ? -42 : -55, reward, hits: i === 0 ? Math.round(hits() * 0.6) : hits() })
         side = -side
@@ -606,6 +606,8 @@ const Game = {
     const b = Ents.makeBoss(-44, L.bossHp, L.bossName)
     b.x = this.squadX * 0.5; b.throwT = 3.5; b.minionT = L.minionT
     UI.bossBar(true, 1, L.bossName)
+    // Crates still far down the road would shield the boss: they burst open with their reward.
+    for (const c of Ents.crates.slice()) if (c.z < -18) this.openCrate(c)
     UI.banner('BOSS: ' + L.bossName.toUpperCase(), '#ff4a3a', 1.6)
     Sound.roar(); Sound.setMusic('boss')
     FX.shake = 0.6

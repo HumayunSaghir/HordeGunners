@@ -38,6 +38,29 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   // Held key repeat must not flicker the pause.
   await p.keyboard.down('KeyP'); await p.waitForTimeout(600); await p.keyboard.up('KeyP')
   ok('holding P pauses once', await p.evaluate(() => Game.state) === 'paused'); await p.click('#pResume')
+  // Every synthesised sound plays without errors (audio is unlocked by the clicks above).
+  const snd = await p.evaluate(async () => {
+    Sound.unlock(); await new Promise(r => setTimeout(r, 200))
+    const names = ['hit', 'crate', 'kill', 'groan', 'coin', 'pickup', 'gate', 'hurt', 'fall', 'whoosh', 'roar', 'click', 'win', 'lose']
+    for (let w = 0; w < 4; w++) { Sound.last = {}; Sound.shot(w, 3) }
+    for (const n of names) { Sound.last = {}; Sound[n]() }
+    Sound.last = {}; Sound.explode(true); Sound.flame(1); Sound.flame(0)
+    for (const m of ['menu', 'play', 'boss']) { Sound.setMusic(m); for (let s = 0; s < 16; s++) Sound.playStep(s, Sound.ctx.currentTime + 0.05, 0.13) }
+    Sound.setMusic('play')
+    return Sound.ctx.state + ' music=' + Sound.musicOn
+  })
+  ok('all sounds and music play', /running/.test(snd), snd)
+  // First-level hints: crate, then gate.
+  const hints = await p.evaluate(async () => {
+    Save.d.tut = 1; Game.start(1); const seen = []
+    for (let i = 0; i < 60 * 30 && Game.state === 'play'; i++) {
+      Game.step(1 / 60)
+      if (UI.hintText && !seen.includes(UI.hintText)) seen.push(UI.hintText)
+      if (i === 60 * 2) for (const c of Ents.crates) Game.hitCrate(c, 99)
+    }
+    return seen.join(',') + ' tut=' + Save.d.tut
+  })
+  ok('level-1 hints: crate then gate', /crate,gate/.test(hints), hints)
   // Three levels with the scripted player.
   await p.evaluate(BOT)
   await p.evaluate(() => { Object.assign(Save.d, { squad: 2 }); Game.toMenu(); Game.start(1) })

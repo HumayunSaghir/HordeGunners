@@ -5,7 +5,7 @@ const url = (f = 'index.html') => pathToFileURL(path.join(GAME, f)).href
 // Headless uses the software renderer; HEADED=1 uses the real GPU (Intel UHD on the dev PC).
 async function launch(opts = {}) {
   const headed = opts.headed ?? !!process.env.HEADED
-  return chromium.launch({ channel: 'chrome', headless: !headed, args: headed ? ['--use-angle=d3d11', '--autoplay-policy=no-user-gesture-required', ...(opts.args || [])] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...(opts.args || [])] })
+  return chromium.launch({ channel: 'chrome', headless: !headed, args: headed ? ['--use-angle=d3d11', '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...(opts.args || [])] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...(opts.args || [])] })
 }
 function watch(p, errs) {
   p.on('pageerror', e => errs.push('PAGEERROR ' + e.message))
@@ -35,3 +35,22 @@ const BOT = `window.__bot = function (h) {
   G.squadX = x + Math.sign(d) * Math.min(Math.abs(d), (window.__botSpeed || 8) * h)
 }`
 module.exports = { launch, watch, ready, url, BOT, GAME }
+
+// Staging for store art: a big squad, a thick horde and the boss, all invulnerable so the moment holds.
+const STAGE = `window.__stage = function (o) {
+  Object.assign(Save.d, { squad: o.squad || 6, weaponLv: o.wpn === undefined ? 4 : o.wpn, dmgLv: 0, rateLv: 0, tut: 15 })
+  window.__bot = null
+  Game.start(o.level || 8)
+  UI.hint(null)
+  for (let i = 0; i < 60 * (o.pre || 0); i++) Game.step(1 / 60)
+  if (o.boss) { Game.t = Game.L.dur; Game.pending.length = 0; Game.startBoss(); Ents.boss.z = o.bossZ || -22; Ents.boss.x = o.bossX || 0; Ents.boss.throwT = o.throwT || 99; UI.bossBar(false) ; document.getElementById('banner').classList.remove('on') }
+  for (let i = 0; i < (o.horde || 0); i++) {
+    const z = Ents.spawnZombie(Math.random() < (o.brutes || 0.1) ? 2 : Math.random() < 0.3 ? 1 : 0, U.rand(-4.6, 4.6), U.rand(o.near || -26, o.far || -7), 1)
+    if (z) { z.speed *= 0.4; if (o.tough) z.hp = z.max = 1e6 }
+  }
+  if (o.tough) { for (const s of Game.squad) s.hp = s.max = 1e9; if (Ents.boss) Ents.boss.hp = Ents.boss.max = 1e9 }
+  Game.squadX = o.x || 0
+  Game.layoutSquad(0, false, true)
+  if (o.cam) Game.placeCamera = function () { const c = o.cam; this.cam.position.set(c[0], c[1], c[2]); this.cam.lookAt(c[3], c[4], c[5]) }
+}`
+module.exports.STAGE = STAGE
