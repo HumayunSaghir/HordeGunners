@@ -53,17 +53,17 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
     return Sound.ctx.state + ' guns=' + Object.values(Sound.shots).map(l => l.length).join('') + ' music=' + keys.join(',')
   })
   ok('all sounds, 7 gun recordings and 3 music tracks play', /running guns=\d{7} music=menu,boss,battle/.test(snd) && !/guns=\d*0/.test(snd), snd)
-  // First-level hints: crate, then gate.
+  // First-level hints: container, then reward rail.
   const hints = await p.evaluate(async () => {
     Save.d.tut = 1; Game.start(1); const seen = []
     for (let i = 0; i < 60 * 30 && Game.state === 'play'; i++) {
       Game.step(1 / 60)
       if (UI.hintText && !seen.includes(UI.hintText)) seen.push(UI.hintText)
-      if (i === 60 * 2) for (const c of Ents.crates) Game.hitCrate(c, 99)
+      if (i === 60 * 4) for (const c of Ents.crates) Game.hitCrate(c, 99)
     }
     return seen.join(',') + ' tut=' + Save.d.tut
   })
-  ok('level-1 hints: crate then gate', /crate,(?:Space for 4 seconds of rapid fire,)?gate/.test(hints), hints)
+  ok('level-1 hints: container then reward rail', /crate,.*rail/.test(hints), hints)
   // Three levels with the scripted player.
   await p.evaluate(BOT)
   await p.evaluate(() => { Object.assign(Save.d, { squad: 2 }); Game.toMenu(); Game.start(1) })

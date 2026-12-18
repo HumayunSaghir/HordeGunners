@@ -117,7 +117,7 @@ const out = [], ok = (name, cond, info) => out.push((cond ? 'PASS ' : 'FAIL ') +
   log = await L()
   ok('midgame ad between levels ' + (mode === 'ok' || mode === 'fail' ? 'requested' : 'skipped'), (log.filter(x => x === 'ad:midgame').length > nAds) === (mode === 'ok' || mode === 'fail'))
   ok('next level running, gameplayStart after the ad', await f.evaluate(() => Game.state === 'play') && log[log.length - 1] === 'gameplayStart', log.slice(-4).join(' > '))
-  if (mode === 'ok') ok('free recruit joined', await f.evaluate(() => Game.squad.filter(s => s.temp).length === 1))
+  if (mode === 'ok') ok('free recruit joined', await f.evaluate(() => Game.squad.filter(s => s.temp).length === 8))
   // Game over → revive (once).
   await f.evaluate(() => { window.__bot = null; for (const s of Game.squad) Game.damageSoldier(s, 999) })
   await f.waitForTimeout(1700)

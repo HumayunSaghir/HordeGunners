@@ -47,7 +47,7 @@ async function test(){
       const rock=Ents.rocks[0]
       rock.t=.75
       Game.updateRocks(.02)
-      Game.squad[0].x=3
+      for(const s of Game.squad)s.x+=4
       Game.updateRocks(.24)
       const dodge=Game.run.coins===4 && Game.run.charge===60
       return {games,isolated,dodge}

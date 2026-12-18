@@ -1,0 +1,162 @@
+<!doctype html><script src="importmap.js"></script><script type="module">
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptSimplifier as opt} from '/node_modules/meshoptimizer/meshopt_simplifier.module.js'
+await opt.ready
+opt.useExperimentalFeatures=true
+const tile = x => x-Math.floor(x)
+const canvas=document.createElement('canvas')
+canvas.width=1024;canvas.height=512
+const sheet=canvas.getContext('2d')
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+renderer.setSize(128,128)
+const camera=new T.OrthographicCamera(-1.05,1.05,1.05,-1.05,.01,40)
+camera.position.set(0,3,9);camera.lookAt(0,.86,0)
+const out = {models:{},fps:18}, frames=[]
+function encode(a){
+ const u=new Uint8Array(a.buffer)
+ let s=''
+ for(let i=0;i<u.length;i+=16384)s+=String.fromCharCode(...u.subarray(i,i+16384))
+ return btoa(s)
+}
+for(const key of ['walker','rotten','bloated']){
+ const asset=await new GLTFLoader().loadAsync('/dev/out/'+key+'.glb')
+ const root=asset.scene, meshes=[]
+ root.updateMatrixWorld(true)
+ root.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
+ const skeleton=meshes[0].skeleton
+ const joints=skeleton.bones
+ const model=out.models[key]={clips:{},credit:asset.parser.json.asset.copyright}
+ const atlas=document.createElement('canvas'), size=key==='rotten'?128:256
+ atlas.width=atlas.height=4*size
+ const ctx=atlas.getContext('2d')
+ const uvScale=(size-2)/atlas.width
+ for(let i=0;i<meshes.length;i++){
+   const {material:m}=meshes[i], x=i%4*size,y=Math.floor(i/4)*size
+   ctx.fillStyle='white';ctx.fillRect(x,y,size,size)
+   if(m.map)ctx.drawImage(m.map.image,x,y,size,size)
+ }
+ model.map=atlas.toDataURL('image/jpeg',.9)
+ for(const lod of ['near','far']){
+   const pos=[],norm=[],colors=[],indices=[],si=[],sw=[],uv=[]
+   meshes.forEach(({geometry:g,material:m},slot)=>{
+     const a=Object.fromEntries(Object.entries(g.attributes).map(([k,v])=>[k,v.isInterleavedBufferAttribute?v.clone():v])), p=a.position
+     const vertices=new Map(), remap=new Map()
+     const src=Uint32Array.from(g.index.array,j=>{
+       const hash=[p.getX(j),p.getY(j),p.getZ(j)].map(n=>Math.round(n*10000)).join(',')
+       if(!vertices.has(hash))vertices.set(hash,j)
+       return vertices.get(hash)
+     })
+     if(lod==='far' && /Lace|Button|Boil|Hair|Gum|Teeth|Sole/.test(m.name))return
+     const ratio=lod==='far'?.022:key==='bloated'?.18:.14
+     const [ix]=opt.simplify(src,p.array,3,3*Math.ceil(src.length*ratio/3),1,[])
+     for(const j of ix){
+       if(!remap.has(j)){
+         remap.set(j,pos.length/3)
+         for(let k=0;k<3;k++){
+           pos.push(p.getComponent(j,k))
+           norm.push(Math.round(a.normal.getComponent(j,k)*127))
+           const tint=a.color?a.color.getComponent(j,k):1
+           colors.push(Math.round(Math.min(1,tint*m.color['rgb'[k]])*255))
+         }
+         for(let k=0;k<4;k++){
+           si.push(a.skinIndex.getComponent(j,k))
+           sw.push(Math.round(255*a.skinWeight.getComponent(j,k)))
+         }
+         uv.push((slot%4*size+1)/atlas.width+tile(a.uv?.getX(j)||0)*uvScale,
+            (Math.floor(slot/4)*size+1)/atlas.height+tile(a.uv?.getY(j)||0)*uvScale)
+       }
+       indices.push(remap.get(j))
+     }
+   })
+   if(key==='bloated'){
+     // A cloth apron weighted down the spine, peaked cap and cleaver on the right hand.
+     function put(p,bone,c,u=.6,v=.12){
+       pos.push(...p);norm.push(0,0,127);colors.push(...c)
+       si.push(bone,0,0,0);sw.push(255,0,0,0);uv.push(u,v)
+     }
+     function rigid(g,bone,c,x,y,z,rx=0){
+       g.rotateX(rx);g.translate(x,y,z)
+       const offset=pos.length/3,a=g.attributes
+       for(let j=0;j<a.position.count;j++){
+         put([a.position.getX(j),a.position.getY(j),a.position.getZ(j)],bone,c)
+         norm.splice(norm.length-3,3,...[0,1,2].map(k=>Math.round(a.normal.getComponent(j,k)*127)))
+       }
+       for(const i of g.index.array) indices.push(i+offset)
+     }
+     const rows=[[.61,.255,.221,0],[.73,.266,.223,0],[.936,.266,.255,0],[1.04,.26,.276,1],[1.15,.234,.267,2],[1.27,.196,.215,3],[1.36,.15,.172,3]]
+     for(const [i,[y,w,d,b]] of rows.entries())for(let j=0;j<=18;j++){
+       const a=(j/18-.5)*2.54,k=pos.length/3
+       const stain=Math.sin(83*j+7*i)>.82||Math.cos(i*18+j)>.78
+       put([w*Math.sin(a),y+.009*Math.sin(j*12+i),d*Math.cos(a)+.006*Math.cos(j*3+i)],b,stain?[59,18,8]:[103,75,47],.01+j*.012,.01+i*.035)
+       norm.splice(norm.length-3,3,Math.round(127*Math.sin(a)),0,Math.round(127*Math.cos(a)))
+       if(i&&j)indices.push(k-20,k-19,k,k-20,k,k-1)
+     }
+     for(const s of [-1,1]){
+       rigid(new T.BoxGeometry(.024,.139,.026),3,[55,32,18],s*.109,1.393,.106,-.79)
+       rigid(new T.BoxGeometry(.024,.039,.18),3,[55,32,18],s*.109,1.442,-.012)
+     }
+     rigid(new T.SphereGeometry(.135,16,8,0,Math.PI*2,0,1.64).scale(1,.77,1.16),5,[42,34,22],0,1.674,-.02)
+     rigid(new T.BoxGeometry(.198,.014,.125),5,[48,35,25],0,1.66,.119,.17)
+     for(const [s,foot,calf] of [[1,58,57],[-1,63,62]]){
+       rigid(new T.SphereGeometry(1,12,7).scale(.068,.059,.137),foot,[17,12,9],s*.113,.053,.021)
+       rigid(new T.CylinderGeometry(.071,.063,.192,12),calf,[23,17,12],s*.113,.145,-.038)
+       rigid(new T.CylinderGeometry(.078,.076,.023,12),calf,[38,29,21],s*.113,.239,-.038)
+     }
+     rigid(new T.BoxGeometry(.06,.055,.32),35,[42,22,11],-.79,1.39,.045)
+     rigid(new T.BoxGeometry(.18,.025,.35),35,[63,54,47],-.845,1.39,.33)
+     rigid(new T.BoxGeometry(.018,.027,.35),35,[208,199,177],-.94,1.39,.33)
+   }
+   console.log(key,lod,pos.length/3,indices.length/3)
+   model[lod]={pos:encode(new Float32Array(pos)),nrm:encode(new Int8Array(norm)),col:encode(new Uint8Array(colors)),uv:encode(new Float32Array(uv)),si:encode(new Uint8Array(si)),sw:encode(new Uint8Array(sw)),idx:encode(new Uint16Array(indices))}
+ }
+ const mixer=new T.AnimationMixer(root)
+ out.nb=joints.length
+ for(const clip of asset.animations){
+   if(!['Idle','Walk','Run','Attack','Death','Scream'].includes(clip.name)) continue
+   const loop=['Walk','Run','Idle'].includes(clip.name)
+   const count=Math.ceil(clip.duration*out.fps)
+   model.clips[clip.name]={start:frames.length/12/out.nb,frames:count,loop,dur:clip.duration}
+   const act=mixer.clipAction(clip)
+   act.reset().play()
+   for(let i=0;i<count;i++){
+     mixer.setTime(clip.duration*i/count)
+     root.updateMatrixWorld(true)
+     if(key==='bloated' && ['Idle','Walk'].includes(clip.name)){
+       if(clip.name==='Walk'){
+         const identity = new T.Quaternion()
+         for(const i of [56,57,61,62])joints[i].quaternion.slerp(identity,.58)
+       }
+       for(const [i,s] of [[9,1],[33,-1]]){
+         joints[i].quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-s*.48))
+       }
+       joints[5].quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),clip.name==="Walk"?-.68:-.35))
+       root.updateMatrixWorld(true)
+     }
+     joints.forEach((b,j)=>{
+       const m=meshes[0]
+       const e=m.bindMatrixInverse.clone().multiply(b.matrixWorld).multiply(skeleton.boneInverses[j]).multiply(m.bindMatrix).elements
+       for(let k=0;k<3;k++)frames.push(e[k],e[k+4],e[k+8],e[k+12])
+     })
+   }
+   if(clip.name==='Walk'&&key!=='bloated'){
+     const scene=new T.Scene()
+     scene.add(root,new T.HemisphereLight(0xfff5dc,0x7f89aa,1.8))
+     const light=new T.DirectionalLight(0xffedd9,2.3)
+     light.position.set(-4,6,5);scene.add(light)
+     for(let i=0;i<8;i++){
+       mixer.setTime(clip.duration*i/8)
+       renderer.render(scene,camera)
+       sheet.drawImage(renderer.domElement,i*128,key==='walker'?0:128)
+     }
+     scene.remove(root)
+   }
+   mixer.stopAllAction()
+ }
+}
+out.sheet=canvas.toDataURL("image/webp",.88)
+out.anim=encode(Uint16Array.from(frames,T.DataUtils.toHalfFloat))
+out.total=frames.length/12/out.nb
+window.__out=out
+document.title='done'
+</script>

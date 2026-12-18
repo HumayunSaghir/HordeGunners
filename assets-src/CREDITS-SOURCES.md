@@ -1,7 +1,8 @@
-# Source assets (all CC0 / public domain)
+# Source assets
 
 | What | Author | Where | License |
 |---|---|---|---|
+| Zombie Walker, Rotten Zombie and Bloated Zombie with animations | vinish.dev | https://vinish.dev/free-3d-models/zombies | CC BY 4.0 |
 | Human bodies, hair (Universal Base Characters) | Quaternius | https://quaternius.itch.io/universal-base-characters | CC0 |
 | Animations (Universal Animation Library 1 and 2) | Quaternius | https://quaternius.itch.io/universal-animation-library | CC0 |
 | Guns (Ultimate Gun Pack / 50+ LowPoly Guns) | Quaternius | https://quaternius.itch.io/50-lowpoly-guns | CC0 |

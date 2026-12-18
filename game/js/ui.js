@@ -159,7 +159,7 @@ const UI = {
     const d = Save.d
     U.$('#mLevel').textContent = d.level
     U.$('#mCoins').textContent = U.fmt(d.coins)
-    U.$('#mSub').textContent = 'Squad ' + d.squad + ' · ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free gunner' : '')
+    U.$('#mSub').textContent = 'Squad ' + Math.min(13,d.squad+7) + ' · ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free gunner' : '')
     U.$('#upBadge').hidden = !Game.canAffordAny()
   },
   // ---------- daily gift ----------
@@ -190,7 +190,7 @@ const UI = {
   },
   combo(n) {
     const el = U.$('#combo')
-    if (n < 5) { if (el.classList.contains('on')) el.classList.remove('on'); return }
+    if (n < 30) { if (el.classList.contains('on')) el.classList.remove('on'); return }
     el.classList.add('on')
     const b = U.$('#comboN'); b.textContent = n
     b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump')
@@ -203,7 +203,7 @@ const UI = {
     this.hideAll()
     U.$('#hud').hidden = false
     U.$('#hLevel').textContent = 'SECTOR ' + L.n
-    if (!resumed) { this.combo(0); U.$('#bossbar').hidden = true; this.hint(null); this._lastCoins = -1; this._lastProg = -1; for (const f of this.floats) f.on = false }
+    if (!resumed) { U.$('#banner').classList.remove('on'); this.combo(0); U.$('#bossbar').hidden = true; this.hint(null); this._lastCoins = -1; this._lastProg = -1; for (const f of this.floats) f.on = false }
   },
   showPause() { this.show('pause'); this.hint(null) },
   showSettings(from) {
@@ -233,7 +233,7 @@ const UI = {
       b.disabled = d.coins < cost; b.innerHTML = '<i class="coin"></i><span>' + U.fmt(cost) + '</span>'
     }
     U.$('#gCoins').textContent = U.fmt(d.coins)
-    U.$('#uRecruitInfo').textContent = 'Squad ' + d.squad + ' / 6' + (Game.bonusRecruit ? ' · +1 free next level' : '')
+    U.$('#uRecruitInfo').textContent = 'Squad ' + Math.min(13,d.squad+7) + ' / 13' + (Game.bonusRecruit ? ' · +1 free next level' : '')
     set('#buyRecruit', ECON.recruit[d.squad], d.squad >= 6)
     U.$('#uDmgInfo').textContent = 'Level ' + d.dmgLv + ' · +' + Math.round(d.dmgLv * 15) + '% damage'
     set('#buyDmg', ECON.dmgCost(d.dmgLv), d.dmgLv >= ECON.DMG_MAX)
@@ -244,7 +244,7 @@ const UI = {
     const wc = U.$('#wpnIcon'), nx = WEAPONS[Math.min(FLAME, d.weaponLv + 1)]
     if (wc) { const g = wc.getContext('2d'); g.clearRect(0, 0, wc.width, wc.height); g.drawImage(Icons.gun(nx.gun, wc.width, wc.height), 0, 0) }
     const ad = U.$('#adRecruit')
-    ad.hidden = !Portal.rewardedAvailable || !!Game.bonusRecruit || Game.aliveCount() >= MAX_SQUAD
+    ad.hidden = !Portal.rewardedAvailable || !!Game.bonusRecruit || Save.d.squad + 7 >= MAX_SQUAD
   },
   buy(kind) {
     if (Game.buy(kind)) { this.refreshHangar(); this.toast('Upgraded!') }
@@ -343,7 +343,7 @@ const UI = {
     f.on = true; f.text = text; f.x = x + U.rand(-0.25, 0.25); f.y = y; f.z = z; f.color = color; f.scale = scale || 1; f.t = 0; f.life = coin ? 0.8 : 0.7; f.coin = !!coin
   },
   dmgNum(v, x, y, z, big) {
-    if (this.activeFloats > 22 || (z < -30 && Math.random() < 0.5)) return // keep the screen readable in big fights
+    if ((!big && z < -6) || this.activeFloats > 22 || (z < -30 && Math.random() < 0.5)) return // keep the screen readable in big fights
     const txt = String(Math.max(1, Math.round(v * 10))) // shown ×10: bigger numbers feel better
     this.floatText(txt, x, y, z, big ? '#ffe08a' : '#ffffff', big ? 1.25 : 0.8)
   },
@@ -404,7 +404,7 @@ const UI = {
     // Zombie health bars (only when hurt).
     g.lineWidth = 1
     for (const zb of Ents.live) {
-      if (zb.hp >= zb.max || zb.z < -45) continue
+      if (zb.type!==2 || zb.hp >= zb.max || zb.z < -45) continue
       if (!this.project(zb.x, 1.95 * zb.scale, zb.z, cam)) continue
       const d = U.clamp(16 / Math.max(4, G.cam.position.distanceTo(this._v.set(zb.x, 0, zb.z))), 0.45, 1.2)
       this.project(zb.x, 1.95 * zb.scale, zb.z, cam)
@@ -426,37 +426,44 @@ const UI = {
     }
     // Gunner health bars.
     for (const so of G.squad) {
-      if (!so.alive || !this.project(so.x, 2.0 * SOLDIER_SCALE + 0.15, so.z, cam)) continue
+      if (so.hp>=so.max*.65 || !so.alive || !this.project(so.x, 2.0 * SOLDIER_SCALE + 0.15, so.z, cam)) continue
       const bw = 34 * s, bh = 6 * s, x = this._v.x - bw / 2, y = this._v.y, f = so.hp / so.max
       g.fillStyle = '#000c'; g.fillRect(x - 1.5, y - 1.5, bw + 3, bh + 3)
       g.fillStyle = f > 0.6 ? '#4ef06a' : f > 0.3 ? '#ffd23a' : '#ff4a3a'; g.fillRect(x, y, bw * f, bh)
     }
-    // Crate counters: icon + hits left.
-    for (const c of Ents.crates) {
-      if (c.z < -60 || c.fade > 0 || !this.project(c.x, 2.0, c.z, cam)) continue
-      const dist = G.cam.position.distanceTo(this._v.set(c.x, 1, c.z))
-      const k = U.clamp(19 / dist, 0.55, 1.25) * s
-      this.project(c.x, 2.0, c.z, cam)
-      const cx = this._v.y !== undefined ? this._v.x : 0, cy = this._v.y
-      const num = String(Math.max(1, Math.ceil(c.hits)))
-      g.font = '900 ' + Math.round(24 * k) + 'px "Arial Black","Segoe UI",sans-serif'
-      const tw = g.measureText(num).width, isz = 30 * k, pw = isz + tw + 20 * k, ph = 38 * k
-      const bx = cx - pw / 2, by = cy - ph - c.punch * 6 * k
-      g.fillStyle = '#061018ed'; roundRect(g, bx, by, pw, ph, 3 * k); g.fill()
-      g.lineWidth = 2.5 * k; g.strokeStyle = REWARDS[c.reward].color; g.stroke()
-      g.drawImage(Icons.get(c.reward, 64), bx + 5 * k, by + (ph - isz) / 2, isz, isz)
-      g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left'
-      g.fillText(num, bx + isz + 10 * k, by + ph / 2 + 1)
-      // Name of the reward under the bubble.
-      const label = c.reward === 'weapon' ? (run.wpn < FLAME ? WEAPONS[run.wpn + 1].name.toUpperCase() : 'DAMAGE') : { rate: 'FIRE RATE', damage: 'DAMAGE', shooter: '+1 GUNNER', heal: 'HEAL', grenade: 'GRENADE' }[c.reward]
-      g.font = '900 ' + Math.max(10, Math.round(11 * k)) + 'px "Trebuchet MS","Segoe UI",sans-serif'; g.textAlign = 'center'
-      g.lineWidth = 3 * k; g.strokeStyle = '#000c'; g.strokeText(label, cx, by + ph + 9 * k); g.fillStyle = REWARDS[c.reward].color; g.fillText(label, cx, by + ph + 9 * k)
-      // Pointer for the tutorial.
-      if (this.hintText === 'crate' && c === G.firstCrate) {
-        const a = by - 16 * k - Math.abs(Math.sin(G.clock * 6)) * 10 * k
-        g.beginPath(); g.moveTo(cx, a + 14 * k); g.lineTo(cx - 12 * k, a); g.lineTo(cx + 12 * k, a); g.closePath()
-        g.fillStyle = '#ffd23a'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#000a'; g.stroke()
-      }
+    for(const c of Ents.crates){
+      if(c.fade || !this.project(c.x,1.25,c.z,cam))continue
+      const x=this._v.x,y=this._v.y
+      this.project(c.x+2,1.25,c.z,cam)
+      const radius=Math.abs(this._v.x-x)
+      g.textAlign='center';g.textBaseline='middle'
+      g.font='900 '+Math.max(15,Math.floor(radius*.76))+'px Arial'
+      g.lineWidth=Math.max(2,radius*.07);g.strokeStyle='#54dbff'
+      const num=Math.max(1,Math.ceil(c.hits))
+      g.strokeText(num,x,y);g.fillStyle='white';g.fillText(num,x,y)
+      this.project(c.x,3.2,c.z-4.8,cam)
+      g.save();g.translate(this._v.x,this._v.y)
+      g.shadowColor='#784bff';g.shadowBlur=15
+      g.fillStyle='#713df4cc';g.fillRect(-radius*.86,0,radius*1.72,radius*.32)
+      if(c.reward==='grenade'){
+        g.rotate(-.5)
+        g.scale(radius/50,radius/50)
+        const metal=g.createLinearGradient(0,-10,0,10)
+        metal.addColorStop(0,'#970052');metal.addColorStop(.32,'#ff684a')
+        metal.addColorStop(.51,'#f93249');metal.addColorStop(1,'#ad064d')
+        g.fillStyle=metal;g.strokeStyle='#ffa5f0';g.lineWidth=2
+        g.beginPath();g.ellipse(0,0,29,10,0,0,Math.PI*2);g.fill();g.stroke()
+        g.fillRect(-36,-5,16,10);g.fillRect(-38,-10,5,20)
+      }else g.drawImage(Icons.get(c.reward,64),-radius*.42,-radius*.57,radius*.84,radius*.84)
+      g.restore()
+    }
+    if(!run.raid){
+      this.project(-5.86,2.2,-4.95,cam)
+      const x=Math.max(28,this._v.x),y=this._v.y
+      g.fillStyle='#06374acb';g.fillRect(x-27,y-17,54,28)
+      g.fillStyle='#62faff';g.fillRect(x-27,y+7,54*run.rail/1.65,4)
+      g.font='bold 12px Arial';g.textAlign='center';g.textBaseline='middle'
+      g.fillText(['+DMG','+1','BOOST','HEAL'][run.rewards%4],x,y-4)
     }
     // Floating numbers.
     const dt = Math.min(0.05, G.state === 'play' ? frameTime : 0)

@@ -27,28 +27,28 @@ const Ents = {
 
   build(scene, q, touch) {
     this.scene = scene; this.q = q
-    this.zMax = touch ? (q === 0 ? 60 : 90) : (q === 0 ? 100 : 140)
+    this.zMax = touch ? 155 : 204
     const low = q === 0
     this.mat = Chars.material(low)
     this.dmat = Chars.depthMaterial()
-    this.zc = ['zombieA', 'zombieB', 'zombieC','brute','stalker'].map(k => new Crowd(scene, k, this.zMax, this.mat, this.dmat))
-    this.sc = new Crowd(scene, 'soldier', 12, this.mat, this.dmat)
-    this.bc = new Crowd(scene, 'boss', 1, this.mat, this.dmat)
+    Infected.init(scene)
+    this.sc = new Crowd(scene, 'soldier', 24, this.mat, this.dmat)
+    this.bc = Infected.groups.bloatednear
     for (let i = 0; i < this.zMax; i++) this.zombies.push({ alive: false, dying: 0, id: i, look: { c0: [0, 0, 0], c1: [0, 0, 0], c2: [0, 0, 0, 8], c3: [0, 0, 0], blood: 0, glow: 1, seed: 0 } })
     // Guns: one instanced mesh per model (the whole squad carries the same gun).
     const gunMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })
     this.gunGeo = Object.assign({}, Chars.guns, { flame: this.flameGunGeo() })
     this.gunMesh = {}
     for (const k in this.gunGeo) {
-      const im = new T.InstancedMesh(this.gunGeo[k], gunMat, 12)
+      const im = new T.InstancedMesh(this.gunGeo[k], gunMat, 13)
       im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.castShadow = q >= 1
       scene.add(im); this.gunMesh[k] = im
     }
     // Ring under each gunner: easy to find your own squad in a crowd.
-    const rg = new T.RingGeometry(0.4, 0.5, 24); rg.rotateX(-Math.PI / 2)
-    this.rings = new T.InstancedMesh(rg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, fog: false }), 12)
+    const rg = new T.RingGeometry(0.56, 0.62, 28); rg.rotateX(-Math.PI / 2)
+    this.rings = new T.InstancedMesh(rg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, depthWrite: false, fog: false, toneMapped:false }), 13)
     this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.rings.count = 0
-    for (let i = 0; i < 12; i++) this.rings.setColorAt(i, new T.Color(1, 1, 1))
+    for (let i = 0; i < 13; i++) this.rings.setColorAt(i, new T.Color(1, 1, 1))
     scene.add(this.rings)
     // Soft blob shadows when real shadows are off (Low quality).
     {
@@ -70,7 +70,7 @@ const Ents = {
 
   setQuality(q) {
     this.q = q
-    this.shadow.visible = q === 0
+    this.shadow.visible = true
     for (const k in this.gunMesh || {}) this.gunMesh[k].castShadow = q >= 1
   },
 
@@ -115,35 +115,7 @@ const Ents = {
   },
 
   // Writes every zombie (alive and falling) into its crowd.
-  renderZombies() {
-    for (const c of this.zc) c.begin()
-    const fr = this.fr
-    for (const zb of this.live) {
-      const t = ZTYPES[zb.type]
-      if (zb.state === 'attack') {
-        Chars.sample('zscratch', zb.atkT, fr)
-        if (zb.atkT < .15 && zb.frame >= 0) {
-          if (!zb.inSwing) zb.entryFrame = zb.frame
-          fr[1] = fr[0]; fr[0] = zb.entryFrame; fr[2] = zb.atkT/.15
-        }
-        zb.inSwing = zb.atkT < .15
-      }
-      else Chars.sample(zb.guard ? 'zidle' : zb.limp ? 'limp' : t.anim, zb.animT, fr)
-      if (zb.state !== 'attack') zb.inSwing = false
-      zb.frame = fr[fr[2] > .5 ? 1 : 0]
-      this.zc[zb.model].push(zb.x, zb.y, zb.z, zb.yaw, zb.scale, zb.sx, fr, zb.look, zb.flash > 0 ? Math.min(0.45, zb.flash * 7) : 0, zb.burn > 0 ? Math.min(1, zb.burn * 1.4) : 0)
-      this.addShadow(zb.x, zb.z, zb.r * 2.2)
-    }
-    for (const zb of this.dying) {
-      Chars.sample('death', zb.animT, fr)
-      // Blend from the last visible pose so the casualty never pops upright.
-      if (zb.frame >= 0 && zb.dying < .2) {
-        fr[1] = fr[0]; fr[0] = zb.frame; fr[2] = zb.dying/.2
-      }
-      this.zc[zb.model].push(zb.x, zb.y, zb.z, zb.yaw, zb.scale, zb.sx, fr, zb.look, 0, zb.burn > 0 ? 1 : 0)
-    }
-    for (const c of this.zc) c.end()
-  },
+  renderZombies() { Infected.render(this) },
   updateDying(h) {
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const zb = this.dying[i]
@@ -156,7 +128,7 @@ const Ents = {
     }
   },
   addShadow(x, z, r) {
-    if (this.q !== 0 || this.shadowN >= this.zMax + 40) return
+    if (this.shadowN >= this.zMax + 40) return
     const sh = this.shadow.instanceMatrix.array, so = this.shadowN++ * 16
     sh[so] = r; sh[so + 1] = 0; sh[so + 2] = 0; sh[so + 3] = 0; sh[so + 4] = 0; sh[so + 5] = 1; sh[so + 6] = 0; sh[so + 7] = 0
     sh[so + 8] = 0; sh[so + 9] = 0; sh[so + 10] = r; sh[so + 11] = 0; sh[so + 12] = x; sh[so + 13] = 0.03; sh[so + 14] = z; sh[so + 15] = 1
@@ -165,10 +137,8 @@ const Ents = {
 
   // ---------- squad ----------
   makeSoldier(slot, temp) {
-    const team = temp ? TEMP_COLOR : TEAM[slot % TEAM.length]
-    const look = temp
-      ? { c0: rgb(0x6a7480), c1: rgb(0x4e5660), c2: [...rgb(SKIN[(slot + 2) % SKIN.length]), 1 + 2 + 4], c3: rgb(0x6a7078), seed: slot * 3.1 }
-      : { c0: rgb(0x5f6644), c1: rgb(0x535738), c2: [...rgb(SKIN[slot % SKIN.length]), 1 + 2 + 4], c3: rgb(0x5c6242), seed: slot * 3.1 }
+    const team = 0xb6ff78
+    const look = {c0:rgb(0x147cdd),c1:rgb(0x0b62ce),c2:[...rgb(SKIN[slot%SKIN.length]),3],c3:rgb(0x4f593c),seed:slot*3.1}
     return {
       slot, temp: !!temp, color: team, look, hp: 100, max: 100, alive: true, x: 0, z: 0, ox: 0, oz: 0,
       fireT: Math.random() * 0.3, recoil: 0, mdx: 0.22, mdy: 1.62, mdz: -1.1, dieT: 0, hurtT: 0, shootT: 9, animT: Math.random() * 2, mx: 0, my: 1.6, mz: -1, pose: 'aim',
@@ -273,38 +243,24 @@ const Ents = {
     return (this.crateIcons[reward] = new T.MeshBasicMaterial({ map: t, toneMapped: false }))
   },
   makeCrate(x, z, reward, hits) {
-    const barrel = reward === 'grenade'
+    const barrel = false
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: 0x000000 })
     const grp = new T.Group(), body = new T.Group(), m = new T.Mesh(barrel ? this.barrelGeo : this.crateGeo, mat)
     m.castShadow = this.q >= 1
     body.add(m)
-    if (!barrel) {
-      // Reward icon plates on the four faces that come round while it rolls.
-      const ig = new T.PlaneGeometry(0.78, 0.78), im = this.crateIcon(reward)
-      for (let k = 0; k < 4; k++) {
-        const p = new T.Mesh(ig, im), a = k * Math.PI / 2
-        p.position.set(0, Math.sin(a) * 0.656, Math.cos(a) * 0.656); p.rotation.x = -a
-        body.add(p)
-      }
-    }
     grp.add(body)
     grp.position.set(x, 0.65, z)
     this.scene.add(grp)
     const c = { grp, body, m, mat, x, z, reward, hits, max: hits, alive: true, punch: 0, flash: 0, r: 0.85, dist: 0, barrel, fade: 0 }
+    Bridge.make(c)
     this.crates.push(c)
     return c
   },
   // Tumble: a cube rolling over its edges, a barrel rolling smoothly.
   placeCrate(c) {
-    const s = 1 + c.punch * 0.12
-    if (c.barrel) { c.body.rotation.x = c.dist / 0.6; c.grp.position.set(c.x, 0.6 + c.punch * 0.1, c.z) }
-    else {
-      const th = c.dist / 1.24 * (Math.PI / 2), f = th % (Math.PI / 2)
-      c.body.rotation.x = th
-      c.grp.position.set(c.x, 0.62 * (Math.cos(f) + Math.sin(f)) + c.punch * 0.12, c.z)
-    }
-    c.grp.scale.setScalar(s * (1 - c.fade))
-    c.mat.emissive.setRGB(c.flash * 0.6, c.flash * 0.45, c.flash * 0.2)
+    c.grp.position.set(c.x,0,c.z)
+    c.grp.scale.set(1,1-c.fade,1)
+    c.mat.emissive.setRGB(c.flash*.12,c.flash*.03,0)
   },
   removeCrate(c) {
     c.alive = false; this.scene.remove(c.grp); c.mat.dispose()
@@ -364,29 +320,30 @@ const Ents = {
     this.boss = { x: 0, z, y: 0, hp, max: hp, alive: true, name, scale: 3.7, sx: 1.08, r: 2.0, look, state: 'walk', animT: 0, actT: 0, throwT: 3, flash: 0, dying: 0, contactT: 0, released: false, yaw: 0 }
     return this.boss
   },
-  removeBoss() { this.boss = null; this.bc.begin(); this.bc.end() },
+  removeBoss() { this.boss = null },
   renderBoss() {
     const b = this.boss
-    this.bc.begin()
     if (b) {
       const fr = this.fr
-      if (b.dying > 0) Chars.sample('death', b.dying * 0.9, fr)
-      else if (b.state === 'throw') Chars.sample('throw', b.actT, fr)
-      else if (b.state === 'smash') Chars.sample('zscratch', b.actT, fr)
-      else Chars.sample('zwalk', b.animT, fr)
+      Infected.frame('bloated',b.dying?'Death':b.state==='walk'?'Walk':'Attack',b.dying || (b.state==='walk'?b.animT:b.actT),fr)
       this.bc.push(b.x, b.y, b.z, b.yaw, b.scale, b.sx, fr, b.look, b.flash > 0 ? 0.3 : 0, 0)
       this.addShadow(b.x, b.z, 4.5)
     }
-    this.bc.end()
+    if (b) this.bc.end()
   },
   // World position of the boss's right hand (for the thrown debris).
   bossHand(out) {
     const b = this.boss, fr = this.fr
-    Chars.sample('throw', b.actT, fr)
-    const e = Chars.boneMatrix('hand_r', fr[0], fr[1], fr[2], this._m).elements
-    const c = Math.cos(b.yaw), s = Math.sin(b.yaw), x = e[12] * b.scale * b.sx, z = e[14] * b.scale
-    out.set(b.x + c * x + s * z, e[13] * b.scale, b.z - s * x + c * z)
-    return out
+    Infected.frame('bloated','Attack',b.actT,fr)
+    // Same right hand and interpolation as the visible imported skeleton.
+    const a=Infected.boneData, stride=BRIDGE_CAST.nb*12
+    const offset=fr[0]*stride+35*12, next=fr[1]*stride+35*12
+    const point = i => {
+      const sample = k => -.79*a[k+i] + 1.39*a[k+i+1] + .045*a[k+i+2] + a[k+i+3]
+      return U.lerp(sample(offset),sample(next),fr[2])*b.scale
+    }
+    const x=point(0)*b.sx,z=point(8),c=Math.cos(b.yaw),s=Math.sin(b.yaw)
+    return out.set(b.x+c*x+s*z,point(4),b.z-s*x+c*z)
   },
 
   // ---------- thrown debris ----------

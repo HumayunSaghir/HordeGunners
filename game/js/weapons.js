@@ -6,7 +6,7 @@
 // gun = model key (assets-guns.js), snd = recording key (assets-sfx.js). Real-world models, generic names.
 // life = effective range / bullet speed: pistol 30 m, SMG 28, AK 34, M4 35, shotgun 17, sniper 50, MG 36, flame 19.
 const WEAPONS = [
-  { name: 'Pistol', gun: 'pistol', snd: 'pistol', rate: 0.40, dmg: 1.0, n: 1, spread: 0.02, speed: 48, life: 0.625, pierce: 0, knock: 0.22, color: 0xffe9a0, len: 1.5, recoil: 0.5, shell: 1 },
+  { name: 'Pistol', gun: 'pistol', snd: 'pistol', rate: 0.40, dmg: 1.0, n: 1, spread: 0.02, speed: 48, life: 0.625, pierce: 0, knock: 0.22, color: 0xffbf32, len: 2.15, recoil: 0.5, shell: 1 },
   { name: 'SMG', gun: 'smg', snd: 'smg', rate: 0.12, dmg: 0.55, n: 1, spread: 0.07, speed: 50, life: 0.560, pierce: 0, knock: 0.12, color: 0xffd060, len: 1.3, recoil: 0.35, shell: 1 },
   { name: 'AK-47', gun: 'ak47', snd: 'ak47', rate: 0.16, dmg: 1.3, n: 1, spread: 0.04, speed: 60, life: 0.567, pierce: 0, knock: 0.3, color: 0xffc070, len: 2.0, recoil: 0.7, shell: 1 },
   { name: 'M4 Carbine', gun: 'm4', snd: 'm4', rate: 0.11, dmg: 1.15, n: 1, spread: 0.03, speed: 64, life: 0.547, pierce: 0, knock: 0.26, color: 0xfff0b0, len: 2.0, recoil: 0.5, shell: 1 },
@@ -73,18 +73,18 @@ const Bullets = {
   fire(s, wi, dmgMul) {
     const W = WEAPONS[wi], mx = s.mx, mz = s.mz, my = s.my
     // Correct small lateral errors at short range, keeping lane choice manual.
-    let aim = 0, nearest = 14
+    let aim = 0, nearest = 16
     for (const z of Ents.live) {
       const dz = mz - z.z, dx = z.x - mx
-      if (dz > 0 && dz < nearest && Math.abs(dx) < .88) {
+      if (dz > 0 && dz < nearest && Math.abs(dx) < (Game.run.raid ? .88 : 1.75)) {
         nearest = dz
         aim = U.clamp(Math.atan2(dx,dz), -.28, .28)
       }
     }
     for (let k = 0; k < W.n; k++) {
-      const a = aim + (W.n > 1 ? (k / (W.n - 1) - 0.5) * W.spread + U.rand(-0.02, 0.02) : U.rand(-W.spread, W.spread))
+      const a = (Game.squadX>2.65 && Ents.crates.length ? 0 : aim) + (W.n > 1 ? (k / (W.n - 1) - 0.5) * W.spread + U.rand(-0.02, 0.02) : U.rand(-W.spread, W.spread))
       const sp = W.speed * (W.flame ? U.rand(0.9, 1.1) : 1)
-      this.spawn(mx, my, mz, Math.sin(a) * sp, -Math.cos(a) * sp, W.life * (W.flame ? U.rand(0.85, 1.1) : 1), W.dmg * dmgMul, W.pierce, wi, 0)
+      this.spawn(mx, my, mz, Math.sin(a) * sp, -Math.cos(a) * sp, W.life * (W.flame ? U.rand(0.85, 1.1) : 1), W.dmg * dmgMul, W.pierce + (Game.run.raid || !Game.run.boost ? 0 : 1), wi, 0)
     }
     if (W.flame) FX.flameMuzzle(mx, my, mz)
     else { FX.muzzle(mx, my, mz, wi); if (W.shell) FX.shell(s.x - 0.25, my - 0.15, s.z - 0.4, W.shell) }
@@ -173,7 +173,7 @@ const Bullets = {
       const i = B.list[k], w = B.w[i]
       if (w === FLAME) { FX.flameBullet(B.x[i], B.y[i], B.z[i], B.age[i] / B.life[i], B.vx[i], B.vz[i]); continue }
       const W = WEAPONS[w], sp = Math.hypot(B.vx[i], B.vz[i]) || 1, dx = B.vx[i] / sp, dz = B.vz[i] / sp
-      const len = Math.min(W.len, B.age[i] * sp + 0.05), th = w === 5 ? 0.09 : 0.11, o = m * 16
+      const len = Math.min(W.len, B.age[i] * sp + 0.05), th = w === 5 ? 0.085 : 0.065, o = m * 16
       e[o] = dz * th; e[o + 1] = 0; e[o + 2] = -dx * th; e[o + 3] = 0
       e[o + 4] = 0; e[o + 5] = th; e[o + 6] = 0; e[o + 7] = 0
       e[o + 8] = dx * len; e[o + 9] = 0; e[o + 10] = dz * len; e[o + 11] = 0

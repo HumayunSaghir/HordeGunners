@@ -270,3 +270,16 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #raid p {font-weight:500;line-height:1.45;margin:4px}
 #raidBest {color:#ffad66}
 @media(max-height:380px){#raid p{margin:0} #raid .panel{gap:5px}}
+/* Keep formation and cargo readable above the touch controls. */
+#hint {bottom:calc(62px + var(--sab))}
+#hint .hand {display:none}
+#hint span {font-size:12px;padding:.36em .7em}
+#combo b {font-size:1.35em}
+#combo{top:calc(60px + var(--sat));right:8px}
+@media (max-aspect-ratio: 4/5) {
+ #hint {bottom:calc(8px + var(--sab));z-index:1}
+ #hint span {max-width:40vw;font-size:11px}
+ #wtag {left:5px;padding:6px}
+ #surge {right:5px;min-width:94px;height:44px;font-size:11px}
+ #wtag canvas {display:none}
+}
