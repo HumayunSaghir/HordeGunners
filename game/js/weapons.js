@@ -177,7 +177,8 @@ const Bullets = {
         }
         if (!best) break
         const dmg=Ops.bullet(G.run,best,x0+(x1-x0)*bt,B.dmg[i])
-        G.hitZombie(best, dmg, WEAPONS[B.w[i]].knock, B.w[i])
+        const lateral=U.clamp((best.x-x0-(x1-x0)*bt)/best.r+B.vx[i]*.02,-1,1)
+        G.hitZombie(best, dmg, WEAPONS[B.w[i]].knock, B.w[i], lateral)
         if (B.pierce[i] > 0) { B.pierce[i]--; this.remember(i, best.id) }
         else { dead = true; break }
       }

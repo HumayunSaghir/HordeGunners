@@ -88,6 +88,7 @@ const UI = {
     window.addEventListener('keydown',e=>{
       if(!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && (e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'))Tactics.choose(Number(e.code.slice(-1))-1)
     })
+    Field.bind(on)
     Survival.bind(on)
     on('#bPlay', () => Game.start())
     on('#bRoute',()=>this.showRoute())
@@ -146,7 +147,7 @@ const UI = {
       else b.disabled = false
     })
     on('#rUpg', () => this.showHangar('results'))
-    on('#rNext', () => Game.run?.raid ? Game.start(3,true) : Game.run && Game.run.won ? Game.next() : Game.retry())
+    on('#rNext', () => Game.run?.op ? (Game.run.won ? (Game.toMenu(),Field.lobby()) : Game.start(3,true,false,Game.run.op.id)) : Game.run?.raid ? Game.start(3,true) : Game.run && Game.run.won ? Game.next() : Game.retry())
     on('#rMenu', () => Game.toMenu())
     this.syncSound()
   },
@@ -163,12 +164,12 @@ const UI = {
 
   // ---------- screens ----------
   hideAll() {
-    for (const id of ['menu','records','survival','standings','gear', 'route', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
+    for (const id of ['menu','field','records','survival','standings','gear', 'route', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
     this.current = null
   },
   show(id) { this.hideAll(); U.$('#' + id).hidden = false; this.current = id },
   back() {
-    const id={records:'recordsBack',route:'routeBack',raid:'raidBack',missions:'msBack',daily:'dClose',credits:'cBack',
+    const id={field:'fieldBack',records:'recordsBack',route:'routeBack',raid:'raidBack',missions:'msBack',daily:'dClose',credits:'cBack',
       settings:'sBack',hangar:'gBack',gear:'closeGear',survival:'backSurvival'}[this.current]
     if(!id)return false
     U.$('#'+id).click()
@@ -338,6 +339,7 @@ const UI = {
     U.$('#rPair').hidden = !!run.raid
     U.$('#rStars').hidden = !won || run.raid
     clearInterval(this._cnt)
+    if(run.op)return Field.results(run)
     if (run.raid) {
       U.$('#rTitle').textContent=won?'RAID SURVIVED':'RAID FAILED'
       U.$('#rTitle').classList.toggle('red',!won)
@@ -441,6 +443,7 @@ const UI = {
     if (G.state !== 'play' && G.state !== 'paused' && G.state !== 'dead') return
     g.setTransform(this.pr, 0, 0, this.pr, 0, 0)
     const cam = G.cam, s = this.s, run = G.run
+    if(run.op)Field.hud(g,cam,run.op)
     Tactics.draw(g,cam,run)
     if(run.shieldUntil>G.t){
       g.save();g.fillStyle='#a9ffff';g.font='bold 13px Arial';g.textAlign='center'
@@ -449,7 +452,8 @@ const UI = {
       g.restore()
     }
     const pct = Math.floor(run.charge), surge = U.$('#surge')
-    const label = run.doubleUntil>G.t ? '×2  '+(run.doubleUntil-G.t).toFixed(1)+'s' : run.boost ? '×1.85  ' + run.boost.toFixed(1) + 's' : pct < 100 ? pct + '%' : Input.touchUI ? 'TAP · RAPID FIRE' : 'SPACE · RAPID FIRE'
+    const counter=!run.raid && Ents.boss && pct===100 && Ents.rocks.some(a=>a.dur-a.t<.65)
+    const label = counter?'COUNTER NOW':run.doubleUntil>G.t ? '×2  '+(run.doubleUntil-G.t).toFixed(1)+'s' : run.boost ? '×1.85  ' + run.boost.toFixed(1) + 's' : pct < 100 ? pct + '%' : Input.touchUI ? 'TAP · RAPID FIRE' : 'SPACE · RAPID FIRE'
     if (surge.lastElementChild.textContent !== label) {
       surge.lastElementChild.textContent = label
       surge.style.setProperty('--charge', pct+'%')
@@ -457,7 +461,7 @@ const UI = {
     }
     const warning = run.alertEnd > G.t
     const title = warning ? (run.alert < 0 ? '◀ LEFT FLANK' : run.alert ? 'RIGHT FLANK ▶' : 'BOSS INBOUND') :
-      run.endless ? 'WAVE '+(run.waves+1)+' / '+run.kills+' KILLS' :
+      run.op ? Field.status(run.op) : run.endless ? 'WAVE '+(run.waves+1)+' / '+run.kills+' KILLS' :
       run.raid ? 'RAID  /  ' + Math.ceil(G.L.dur-G.t) + 's' :
       'SECTOR ' + run.n + (G.phase==='waves' ? '  /  ' + run.remaining + ' LEFT' : '  /  BOSS')
     const level = U.$('#hLevel')
@@ -474,11 +478,11 @@ const UI = {
       g.fillRect(0,0,this.w,this.h)
     }
     // HUD texts (only touch the DOM when something changed).
-    const points = run.endless ? Survival.score() : run.raid ? G.raidScore() : run.coins
+    const points = run.op ? run.kills : run.endless ? Survival.score() : run.raid ? G.raidScore() : run.coins
     if (points !== this._lastCoins) {
       this._lastCoins = points
       U.$('#hCoins').previousElementSibling.hidden = run.raid || run.endless
-      U.$('#hCoins').textContent = U.fmt(points)+(run.raid?' PT':'')
+      U.$('#hCoins').textContent = U.fmt(points)+(run.op?' ⚔':run.raid?' PT':'')
     }
     const prog = run.endless ? Math.min(1,(run.kills-run.waveKills)/run.waveSize) : run.raid ? Math.min(1,G.t/G.L.dur) : 1-run.remaining/G.L.total
     if (prog !== this._lastProg) { this._lastProg = prog; U.$('#hProg').style.width = (prog * 100).toFixed(1) + '%' }
@@ -491,18 +495,28 @@ const UI = {
       const wi = U.$('#wIcon'), wc = wi.getContext('2d'); wc.clearRect(0, 0, wi.width, wi.height); wc.drawImage(Icons.gun(WEAPONS[run.wpn].gun, wi.width, wi.height), 0, 0)
     }
     // Keep the warning attached to a moving attacker.
-    if((!run.raid || run.endless) && G.phase==='waves'){
+    if((!run.raid || run.op || run.endless) && G.phase==='waves'){
       const spec=Encounters.roster[G.L.site]
       for(const z of Ents.live){
-        if(z.variant<0 || z.z < -15)continue
+        if(z.variant<0 || z.z < -15 && !z.shell)continue
         if(!this.project(z.x,2.02*z.scale,z.z,cam))continue
-        const x=this._v.x,y=this._v.y
+        const x=this._v.x,y=this._v.y,unit=run.op?Encounters.roster[z.variant]:spec
+        if(z.shell){
+          g.save();g.lineWidth=3;g.strokeStyle='#ffbd50'
+          g.fillStyle='#10151cee';g.beginPath();g.arc(x,y,11*s,0,Math.PI*2);g.fill()
+          g.beginPath();g.arc(x,y,11*s,-Math.PI/2,Math.PI*(.1+1.4*z.breakAt/.24));g.stroke()
+          g.font='bold '+Math.round(15*s)+'px Arial';g.fillStyle='#ffdc76'
+          g.textAlign='center';g.textBaseline='middle'
+          g.fillText(Math.abs(z.flank-G.squadX)<2.15?'◆':z.flank>0?'›':'‹',x,y)
+          g.restore()
+          continue
+        }
         g.fillStyle='#10151ce6';g.beginPath();g.arc(x,y,6*s,0,Math.PI*2);g.fill()
-        g.strokeStyle=z.wind>0?'#ff472b':'#'+spec.color.toString(16).padStart(6,'0')
+        g.strokeStyle=z.wind>0?'#ff472b':'#'+unit.color.toString(16).padStart(6,'0')
         g.lineWidth=2*s;g.stroke()
         g.fillStyle='#fff';g.font='bold '+Math.round(10*s)+'px Arial'
         g.textAlign='center';g.textBaseline='middle'
-        g.fillText(z.wind>0?'!':z.armor?'◆':spec.unit[0],x,y)
+        g.fillText(z.wind>0?'!':z.armor?'◆':unit.unit[0],x,y)
       }
     }
     // Zombie health bars (only when hurt).

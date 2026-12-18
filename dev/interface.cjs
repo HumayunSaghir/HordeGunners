@@ -26,9 +26,15 @@ async function run(){
         return bad
       })
       assert.deepEqual(issues,[],width+'x'+height+' '+issues)
+      await p.tap('#bField')
+      assert.equal(await p.locator('#sorties button').count(),5)
+      const last=p.locator('#sorties button').last()
+      await last.scrollIntoViewIfNeeded()
+      await last.tap({trial:true,timeout:3000})
+      await p.tap('#fieldBack')
       if(process.env.SHOTS)await p.screenshot({path:__dirname+'/out/menu-'+width+'.jpg',quality:92})
     }
-    for(const id of ['bHangar','bRoute','bSettings','bRaid','bSurvival','bMissions','bCredits','bDaily']){
+    for(const id of ['bHangar','bRoute','bSettings','bRaid','bField','bSurvival','bMissions','bCredits','bDaily']){
       await p.tap('#'+id)
       assert.notEqual(await p.evaluate(()=>UI.current),'menu')
       if(id==='bHangar'){

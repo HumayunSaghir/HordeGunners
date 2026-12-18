@@ -81,7 +81,7 @@ const Ents = {
     if(slot && !slot.alive && !slot.dying)zb=slot
     else for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
     if (!zb) return null
-    zb.armored=false;zb.pack=false;zb.variant=-1;zb.wind=zb.dash=0;zb.armor=false
+    zb.shell=false;zb.escort=false;zb.armored=false;zb.pack=false;zb.variant=-1;zb.wind=zb.dash=0;zb.armor=false
     zb.rushAt=0; zb.pushX=zb.pushZ=0; zb.clip=null; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
     zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx * U.rand(.93,1.06)
@@ -107,7 +107,8 @@ const Ents = {
   // Killed: plays the fall, stays a moment, then sinks away.
   killZombieBody(zb) {
     this.removeZombie(zb)
-    zb.spin=U.clamp(zb.pushX*.6+(zb.look.seed%1-.5)*3,-4,4)
+    zb.spin=U.clamp(zb.pushX*1.25+(zb.look.seed%1-.5)*2.2,-4,4)
+    zb.fallSpeed=U.clamp(.85-zb.pushZ*.04,.85,1.42)
     zb.dying = 0.001; zb.animT = 0; zb.flash = 0
     this.dying.push(zb)
   },
@@ -222,6 +223,7 @@ const Ents = {
       col[ri * 3] = _lc.r; col[ri * 3 + 1] = _lc.g; col[ri * 3 + 2] = _lc.b
       ri++
     }
+    Field.render(Game.run)
     this.sc.end()
     gm.count = gi; if (gi) gm.instanceMatrix.needsUpdate = true
     this.rings.count = ri; if (ri) { this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true }

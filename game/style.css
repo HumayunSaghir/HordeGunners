@@ -463,3 +463,25 @@ button:focus-visible,input:focus-visible {outline:3px solid #fff;outline-offset:
 #fieldPick.bossPick {top:calc(110px + var(--sat))}
 #fieldPick:not([hidden])~#combo {visibility:hidden}
 @media(max-height:480px){#fieldPick.bossPick{top:calc(78px + var(--sat))}}
+
+#menu .modes {grid-template-columns:repeat(3,1fr);gap:6px}
+#menu .modes .btn {font-size:clamp(11px,1.6vmin,14px);gap:5px;white-space:nowrap}
+#menu #bField {border-color:#ff864e}
+#field .panel {width:min(94vw,500px);gap:9px}
+#field .panel>small {color:#c3d4dd}
+#sorties {gap:5px}
+#sorties button {display:grid;grid-template-columns:28px 1fr 32px;align-items:center;text-align:left;gap:6px;background:#07121bc9;border:1px solid #48627377;padding:10px;flex:none;touch-action:pan-y;min-height:60px}
+#sorties button:hover {background:#213441;border-color:var(--orange)}
+#sorties b {font:bold 17px monospace;color:#ff8d5b}
+#sorties small {display:block;color:#c4d1dc;font:500 12px/1.35 var(--font);margin-top:3px}
+#sorties em {color:#9de6f4;font:700 13px var(--font);text-align:right}
+@media(max-width:420px),(max-height:560px){
+ #menu .modes .mark {width:15px}
+ #menu .modes .btn {font-size:10px;gap:3px}
+ #sorties button {padding:7px;grid-template-columns:21px 1fr 27px}
+}
+@media(max-width:350px){#menu .modes .mark{display:none}}
+@media(max-height:480px) and (orientation:landscape){
+ #field .panel {width:min(95vw,760px)}
+ #sorties {display:grid;grid-template-columns:1fr 1fr}
+}

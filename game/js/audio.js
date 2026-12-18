@@ -183,13 +183,22 @@ const Sound = {
       const heavy=pitch<.95
       if(this.ok('report',heavy?.13:.085)){
         this.tone(t,'sine',tone,heavy?38:68,heavy?.22:.106,v*(heavy?.39:.22))
-        this.noiseHit(t+.031,.043,'highpass',tone*20,.9,.073,2200)
+        this.noiseHit(t+.024*pitch,heavy?.058:.035,'highpass',tone*20,.9,heavy?.094:.062,2200)
+        if(heavy)this.tone(t+.018,'triangle',tone*.66,52,.12,.09*v)
+        else if(pitch>1.08)this.tone(t+.03,'triangle',tone*4,230,.042,.058*v)
         this.noiseHit(t+.104,.27,'bandpass',1180,.76,.085,395,this.verbSend)
       }
     } else if (!list || !list.length) {
       // Fallback while the recordings decode.
       this.noiseHit(t, 0.09, 'bandpass', 2300, 1.1, 0.3 * v); this.tone(t, 'square', 300, 90, 0.06, 0.06 * v)
     }
+  },
+  plate(){
+    if(!this.ok('plate',.11))return
+    const t=this.ctx.currentTime
+    this.noiseHit(t,.12,'highpass',2500,1.1,.19,1200)
+    this.tone(t,'triangle',1120,455,.17,.095)
+    this.tone(t+.045,'sine',634,240,.19,.07)
   },
   // Bullet hitting flesh: a short wet thump.
   hit() {

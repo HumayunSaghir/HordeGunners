@@ -19,7 +19,7 @@ const Survival={
   init(r,L){
     this.season()
     Object.assign(r,{endless:true,waves:0,elites:0,week:Save.d.week,callSign:Save.d.callSign})
-    r.taken=[];r.roll=U.rng(r.week*241);r.nextPick=32;r.ground=[]
+    r.taken=[];r.roll=U.rng(r.week*241);r.nextPick=r.week%3===1?25:32;r.ground=[]
     L.ev=[]
     L.dur=Infinity
     L.spdMul=1
@@ -42,7 +42,7 @@ const Survival={
     for(let j=0;j<r.waveSize;j++){
       const flank=j>=r.waveSize-4
       const type=flank?1:rand()<Math.min(.33,w*.035)?3:0
-      const special=!flank && j%10===4
+      const special=!flank && j%(r.week%3===2?8:10)===4
       L.ev.push({t:Game.t+(flank?6+(j-r.waveSize+4)*.22:j*5/r.waveSize),k:'z',
         x:flank?side*4.75:rand()*9-4.5,z:flank?-16:-21-rand()*8,type:special?0:type,special})
     }
@@ -118,7 +118,8 @@ const Survival={
     UI.show('survival')
     const {task,goal,color}=this.season(),d=Save.d
     U.$('#callSign').textContent='Call sign · '+this.names[d.callSign]+'  ›'
-    U.$('#weekly').innerHTML='<b>'+Tactics.uniforms[color][0]+' uniform · 300 coins</b>'+
+    const rule=['Faster charge','Early draft','More mutants'][d.week%3]
+    U.$('#weekly').innerHTML='<b>'+rule+' · '+Tactics.uniforms[color][0]+' uniform · 300 coins</b>'+
       (d.weekProgress===goal?'Completed':U.fmt(d.weekProgress)+' / '+U.fmt(goal)+' '+task)+' · Resets Monday 09:00 UTC'
     this.board('#lobbyBoard')
   },
@@ -154,7 +155,7 @@ const Survival={
     U.$('#formation').textContent=['Balanced · 3–4 across','Wide · 5 across','Compact · 2 across'][d.formation]+'  ›'
     U.$('#uniform').textContent=Tactics.uniforms[d.uniform][0]+'  ›'
     U.$('#uniform').style.borderLeft='9px solid #'+Tactics.uniforms[d.uniform][1].toString(16).padStart(6,'0')
-    U.$('#uniformInfo').textContent='Weekly Survival and rifle mastery unlock uniforms · '+Tactics.uniforms.filter((_,i)=>!i||(d.colors&(1<<i))).length+'/6'
+    U.$('#uniformInfo').textContent='Survival, mastery and Field Ops unlock uniforms · '+Tactics.uniforms.filter((_,i)=>!i||(d.colors&(1<<i))).length+'/7'
   },
   bind(on){
     on('#bSurvival',()=>this.lobby())

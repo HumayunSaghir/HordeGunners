@@ -9,7 +9,7 @@ const Tactics={
   ],
   uniforms:[
     ['Cobalt',0x147cdd,0x0b62ce],['Ember',0xe06629,0x693725],
-    ['Glacier',0xa5ebf8,0x285f85],['Violet',0xbf71ff,0x603890],['Viper',0x68df80,0x1a6450],['Gilded',0xe1aa52,0x262f36]
+    ['Glacier',0xa5ebf8,0x285f85],['Violet',0xbf71ff,0x603890],['Viper',0x68df80,0x1a6450],['Gilded',0xe1aa52,0x262f36],['Arctic',0xd6edfa,0x384c64]
   ],
   columns(n,shape){return shape===1?5:shape===2?2:n>=10?4:3},
   setup(r){
@@ -234,7 +234,7 @@ const Tactics={
     b.plate=Math.max(0,b.plate-dmg)
     if(!b.plate){
       FX.debris(x,4,b.z,12,[0xe67934,0x443735],6,.19)
-      Sound.crate()
+      Sound.plate()
       Game.run.plates++
       UI.banner('ARMOR BROKEN','#ffe194',.64)
       return dmg+b.max*.065

@@ -21,7 +21,7 @@
 <script>
   // Loading progress: scripts report as they arrive, then the game reports its build steps.
   var LP = {
-    n: 0, total: 22,
+    n: 0, total: 23,
     set: function (f, m) { var e = document.getElementById('lf'); if (e) e.style.width = Math.round(f * 100) + '%'; if (m) { var t = document.getElementById('lm'); if (t) t.textContent = m } },
     tick: function () { this.n++; this.set(0.05 + 0.6 * this.n / this.total) },
     frame: function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0) }) }) },
@@ -72,6 +72,7 @@
         <svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3l8 9-8 9M13 3l8 9-8 9"/></svg>
       </button>
       <div class="modes">
+        <button id="bField" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3v19M4 4h15l-4 5 4 5H4"/></svg>Field ops</button>
         <button id="bRaid" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-16 0 8 8 0 1 0 16 0M1 12h6m10 0h6M12 1v6m0 10v6m0-11v.3"/></svg>Daily raid</button>
         <button id="bSurvival" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 12C9 7 7 6 5 7c-5 2-5 8 0 10 3 1 5-2 7-5s4-6 7-5c5 2 5 8 0 10-2 1-4 0-7-5Z"/></svg>Survival</button>
       </div>
@@ -82,6 +83,16 @@
         <button id="bDaily" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11v10h16V11M2 7h20v4H2ZM12 7v14M12 7C12-1 2 1 6 6l2 1m4 0c0-8 10-6 6-1l-2 1"/></svg>Daily gift<i class="badge" id="dBadge" hidden></i></button>
       </div>
       <div id="mSub"></div>
+    </div>
+  </div>
+
+  <div id="field" class="screen dim" hidden>
+    <div class="panel">
+      <h2>Field operations</h2>
+      <small>Choose a mission · 125 coins per first clear</small>
+      <div class="ulist scroll" id="sorties"></div>
+      <div class="intel" id="opReward"></div>
+      <button id="fieldBack" class="btn sec">Back</button>
     </div>
   </div>
 
@@ -288,6 +299,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script defer src="js/portal.js" onload="LP.tick()"></script>
 <script defer src="js/campaign.js" onload="LP.tick()"></script>
 <script defer src="js/encounters.js" onload="LP.tick()"></script>
+<script defer src="js/field.js" onload="LP.tick()"></script>
 <script defer src="js/operations.js" onload="LP.tick()"></script>
 <script defer src="js/tactics.js" onload="LP.tick()"></script>
 <script defer src="js/survival.js" onload="LP.tick()"></script>

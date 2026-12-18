@@ -61,8 +61,8 @@ const Campaign = {
 // moving point cloud, shared across all locations, with no per-particle updates.
 const Districts = {
   cache:[],
-  select(i){
-    if(this.active===i)return
+  select(i,force=false){
+    if(!force && this.active===i)return
     const scene=World.scene, site=Campaign.sites[i]
     if(this.cache[this.active])this.cache[this.active].visible=false
     this.active=i
