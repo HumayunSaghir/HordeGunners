@@ -84,7 +84,13 @@ const Game = {
     this.resize()
     window.addEventListener('resize', () => this.resize())
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200))
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'play') this.pause() })
+    const background = on => {
+      if (on && this.state === 'play') this.pause()
+      Sound.background(on)
+    }
+    document.addEventListener('visibilitychange', () => background(document.hidden))
+    window.addEventListener('pagehide', () => background(true))
+    window.addEventListener('pageshow', () => background(document.hidden))
     this.warmUp()
     LP.set(1, 'Ready')
     await LP.frame()

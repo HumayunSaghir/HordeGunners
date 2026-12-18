@@ -521,3 +521,20 @@ button:focus-visible,input:focus-visible {outline:3px solid #fff;outline-offset:
 .panel::-webkit-scrollbar,.scroll::-webkit-scrollbar,.ctext::-webkit-scrollbar,.ulist::-webkit-scrollbar{width:8px}
 .panel::-webkit-scrollbar-track,.scroll::-webkit-scrollbar-track,.ctext::-webkit-scrollbar-track,.ulist::-webkit-scrollbar-track{background:#0b151c;border-radius:4px;margin:10px 0}
 .panel::-webkit-scrollbar-thumb,.scroll::-webkit-scrollbar-thumb,.ctext::-webkit-scrollbar-thumb,.ulist::-webkit-scrollbar-thumb{background:#ff672e;border-radius:4px}
+/* Tablets: bigger touch targets and text than phones. */
+@media(min-width:700px) and (min-height:700px){
+ body.touch #surge{min-width:176px;min-height:72px}
+ body.touch #surge b{font-size:21px}
+ body.touch #surge small{font-size:13px}
+ body.touch #wName{font-size:19px}
+ body.touch #sqCount{font-size:15px}
+ body.touch #fieldPick{width:min(94vw,760px)}
+ body.touch #fieldPick button{min-height:112px}
+ body.touch #fieldPick b{font-size:20px}
+ body.touch #fieldPick small{font-size:16px}
+ body.touch #hint span{font-size:17px}
+ body.touch #note{font-size:19px;top:calc(var(--sat,0px) + 74px)}
+}
+@media(min-width:700px) and (min-height:1000px){
+ body.touch #menu .modes .btn,body.touch #menu .mrow .btn{font-size:15px;min-height:60px}
+}

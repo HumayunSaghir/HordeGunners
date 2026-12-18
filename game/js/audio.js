@@ -15,7 +15,7 @@ const Sound = {
     if (!this.ctx) {
       try { this.create() } catch (e) { this.ctx = null; return }
     }
-    if (this.ctx && this.ctx.state === 'suspended' && !this.adPaused) this.ctx.resume().catch(() => { })
+    this.sync()
     if (this.ctx && !this.musicOn) { this.musicOn = true; this.playMusic() }
   },
 
@@ -119,9 +119,15 @@ const Sound = {
   setDuck(on) { this.duck = on; this.apply() },
   adPause(on) {
     this.adPaused = on
+    this.sync()
+  },
+  // Silent while an ad plays or the page is in the background (other app, other tab, locked phone).
+  away: false,
+  background(on) { this.away = on; this.sync() },
+  sync() {
     if (!this.ctx) return
-    if (on) this.ctx.suspend().catch(() => { })
-    else this.ctx.resume().catch(() => { })
+    if (this.adPaused || this.away) this.ctx.suspend().catch(() => { })
+    else if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { })
   },
 
   // ---- building blocks ----
