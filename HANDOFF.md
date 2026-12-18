@@ -33,7 +33,7 @@ Download realistic-zombie-man.glb, zombie-woman-character.glb and zombie-office-
 - `dev/`: tests and tools. Run `npm install` once; they use the installed Chrome.
 
 ## Tuning
-- Difficulty per level: `makeLevel()` in `game.js` (zombie count ×1.16, HP ×1.155, boss HP grows ×1.26 and scales with squad size)
+- Campaign stages use makeLevel() in game.js. Start with 300 zombies and add 20 per sector up to 420. The last kill starts a 1.7-second warning before the boss arrives alone.
 - Prices and upgrade strength: `ECON` at the top of `game.js`. Daily gift: `DAILY`. Missions: `MILESTONES`.
 - Zombie stats: `ZTYPES` in `entities.js`. Weapon stats and ranges: `WEAPONS` in `weapons.js`.
 - Squad limit: `MAX_SQUAD` (13) in `game.js`
@@ -70,7 +70,7 @@ Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 ## Earlier build results (before the combat revision)
 - All tests pass, with no console errors.
 - Perf (Intel UHD laptop): about 54 fps on Medium during a stress test with 126 zombies on screen; about 57 fps in phone emulation with 89 zombies. Auto quality starts at Medium and steps down by itself on slow devices.
-- Balance (scripted player that buys upgrades): levels 1–11 on the first try, the first retries at about level 12. Levels last 60–100 s, and boss fights last 15–30 s.
+- Run node dev/bridge.cjs to check the finite horde and boss transition. Set STRESS=1 for continuous artificial spawns in dev/perf.cjs.
 
 ## Ideas for later
 - More boss types and attack patterns

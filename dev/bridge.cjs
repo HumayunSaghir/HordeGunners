@@ -43,13 +43,25 @@ async function test(){
       Game.start(1)
       for(const n of [1,3,12,30]){
         Game.start(n)
-        if(Ents.boss || Game.L.ev.some(e=>e.giant||e.type===2))throw Error('Premature boss')
-        Game.ev=Game.L.ev.length
-        Game.t=Game.L.dur-.025
         Game.step(1/60)
-        if(Ents.boss)throw Error('Early encounter')
+        Game.draw(.016)
+        if(Ents.boss || Infected.field.visible || Ents.live.length!==Game.L.total || Game.pending.length)throw Error('Incorrect starting horde')
+        const rendered=Infected.rear.count+Infected.list.reduce((sum,c)=>sum+c.n,0)
+        if(rendered!==Game.L.total)throw Error('Missing visible units')
+        for(const s of Game.squad)s.fireT=100
+        const last=Ents.live[0]
+        for(const z of Ents.live.slice(1))Game.killZombie(z)
+        Game.t=Game.L.dur+10
+        for(let i=0;i<30;i++)Game.step(1/60)
+        if(Ents.boss || !last.alive || Game.run.remaining!==1 || Game.phase!=='waves')throw Error('Timer bypassed survivor')
+        Game.killZombie(last)
         Game.step(1/60)
+        if(Game.phase!=='inbound' || Game.run.remaining || Game.run.kills!==Game.L.total)throw Error('Missing clear cue')
+        for(let i=0;i<110;i++)Game.step(1/60)
         if(!Ents.boss || Game.phase!=='boss')throw Error('Missing final boss')
+        const boss=Ents.boss
+        for(let i=0;i<250;i++)Game.step(1/60)
+        if(Ents.boss!==boss || Ents.live.length || Game.pending.length)throw Error('Extra enemies after clear')
       }
       Game.start(1)
       Game.step(1/60)
@@ -68,7 +80,7 @@ async function test(){
       return results
     })
     console.log(info)
-    assert.deepEqual(info,{squad:8,crowd:150,giant:false,hits:268,noShots:true,before:true,ak:true,rail:1,cargo:1})
+    assert.deepEqual(info,{squad:8,crowd:300,giant:false,hits:268,noShots:true,before:true,ak:true,rail:1,cargo:1})
     for(const [width,height] of [[410,581],[390,844],[1024,768]]){
       await p.setViewportSize({width,height})
       await p.evaluate(()=>{Game.start(1);for(let i=0;i<12;i++)Game.step(1/60);Game.draw(.016)})

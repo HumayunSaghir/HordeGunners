@@ -22,12 +22,11 @@ const ZPANTS = [0x2e3444, 0x3e3226, 0x2a2e38, 0x4a4438, 0x2e3a4e, 0x1e1e22, 0x5a
 const ZHAIR = [0x1e1814, 0x3a2a1e, 0x4a4440, 0x6a5a40, 0x141210, 0x7a7a74]
 
 const Ents = {
-  scene: null, zMax: 140, zombies: [], live: [], dying: [], squad: [], crates: [], gates: [], boss: null, rocks: [],
+  scene: null, zMax: 420, zombies: [], live: [], dying: [], squad: [], crates: [], gates: [], boss: null, rocks: [],
   shadow: null, shadowN: 0, fr: [0, 0, 0], _m: new T.Matrix4(), _m2: new T.Matrix4(), _q: new T.Quaternion(), _e: new T.Euler(), _v: new T.Vector3(), _s: new T.Vector3(),
 
   build(scene, q, touch) {
     this.scene = scene; this.q = q
-    this.zMax = touch ? 155 : 204
     const low = q === 0
     this.mat = Chars.material(low)
     this.dmat = Chars.depthMaterial()
@@ -77,9 +76,12 @@ const Ents = {
   spawnZombie(type, x, z, hpMul) {
     const t = ZTYPES[type]
     let zb = null
-    for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
+    // A fresh formation fills consecutive slots. Avoid scanning the full pool for each row.
+    const slot=this.zombies[this.live.length]
+    if(slot && !slot.alive && !slot.dying)zb=slot
+    else for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
     if (!zb) return null
-    zb.pushX=zb.pushZ=0; zb.clip=null; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
+    zb.rushAt=0; zb.pushX=zb.pushZ=0; zb.clip=null; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
     zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx * U.rand(.93,1.06)
     zb.acc = 0; zb.numT = 0; zb.steer = t.steer

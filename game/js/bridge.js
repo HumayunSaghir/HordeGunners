@@ -43,7 +43,7 @@ const Infected = {
         g.setAttribute('color',new T.BufferAttribute(src.col?new Uint8Array(b64buf(src.col)):new Uint8Array(g.attributes.position.count*3).fill(255),3,true))
         g.setIndex(new T.BufferAttribute(new Uint16Array(b64buf(src.idx)),1))
         Chars.geos[id]=g
-        this.groups[id]=new Crowd(scene,id,320,mat,null)
+        this.groups[id]=new Crowd(scene,id,Ents.zMax,mat,null)
       }
     }
     this.list=Object.values(this.groups)
@@ -80,7 +80,7 @@ const Infected = {
     field.material.forceSinglePass=true
     scene.add(field)
     // Targetable rear walkers share the atlas. Positions and collisions stay in the simulation.
-    const rearGeo=geo.clone(), phase=new T.InstancedBufferAttribute(new Float32Array(210),1)
+    const rearGeo=geo.clone(), phase=new T.InstancedBufferAttribute(new Float32Array(Ents.zMax),1)
     rearGeo.setAttribute('phase',phase)
     const rearMat=new T.MeshBasicMaterial({map:field.material.map,alphaTest:.38})
     rearMat.onBeforeCompile=sh=>{
@@ -88,7 +88,7 @@ const Infected = {
         vMapUv.x=(vMapUv.x+mod(floor(phase),16.))/16.;
         vMapUv.y=.75+vMapUv.y*.25-floor(phase/16.)*.25;`)
     }
-    this.rear=new T.InstancedMesh(rearGeo,rearMat,210)
+    this.rear=new T.InstancedMesh(rearGeo,rearMat,Ents.zMax)
     this.rear.frustumCulled=false
     this.rear.count=0
     this.rear.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -100,8 +100,8 @@ const Infected = {
     const menu=Game.state==='menu', time=menu?Game.clock:Game.t||0
     this.tick.value=time*13.5
     this.travel.value=time*1.21
-    this.field.visible=menu||(Game.phase==='waves' && !Game.run?.raid)
-    this.field.material.opacity=menu?1:U.clamp(((Game.L?.dur||0)-time)/3,0,1)
+    // The looping backdrop belongs to the menu. During a run every figure is targetable.
+    this.field.visible=menu
     Bridge.rail.visible=menu||!Game.run?.raid
     for(const group of this.list)group.begin()
     const fr=ents.fr

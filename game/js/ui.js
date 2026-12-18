@@ -370,7 +370,8 @@ const UI = {
     }
     const warning = run.alertEnd > G.t
     const title = warning ? (run.alert < 0 ? '◀ LEFT FLANK' : run.alert ? 'RIGHT FLANK ▶' : 'BOSS INBOUND') :
-      (run.raid ? 'RAID' : 'SECTOR ' + run.n) + (G.phase === 'waves' ? '  /  ' + Math.ceil(G.L.dur-G.t) + 's' : '  /  BOSS')
+      run.raid ? 'RAID  /  ' + Math.ceil(G.L.dur-G.t) + 's' :
+      'SECTOR ' + run.n + (G.phase==='waves' ? '  /  ' + run.remaining + ' LEFT' : '  /  BOSS')
     const level = U.$('#hLevel')
     if (title !== level.textContent) {
       level.textContent = title
@@ -391,8 +392,8 @@ const UI = {
       U.$('#hCoins').previousElementSibling.hidden = run.raid
       U.$('#hCoins').textContent = U.fmt(points)+(run.raid?' PT':'')
     }
-    const prog = G.phase === 'waves' ? Math.min(1, G.t / G.L.dur) : 1
-    if (Math.abs(prog - this._lastProg) > 0.004) { this._lastProg = prog; U.$('#hProg').style.width = (prog * 100).toFixed(1) + '%' }
+    const prog = run.raid ? Math.min(1,G.t/G.L.dur) : 1-run.remaining/G.L.total
+    if (prog !== this._lastProg) { this._lastProg = prog; U.$('#hProg').style.width = (prog * 100).toFixed(1) + '%' }
     const key = run.wpn + ':' + G.aliveCount()
     if (key !== this._wkey) {
       this._wkey = key

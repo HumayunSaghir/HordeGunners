@@ -343,6 +343,7 @@ const Game = {
     if (raid) Object.assign(this.run,{wpn:2, rateMul:1.2, dmgMul:1.3})
     this.rebuildSquad(raid ? 2 : Save.d.squad, raid ? 0 : Math.min(MAX_SQUAD-Save.d.squad,7+this.bonusRecruit), 'aim')
     if (!raid) {
+      this.run.remaining=this.L.total
       this.run.rateMul *= 1.14
       this.run.rail = 0
       this.run.railLock = 0
@@ -469,26 +470,28 @@ const Game = {
     const dur = n === 1 ? 40 : Math.min(46 + n * 2.5, 66)
     const hpMul = Math.pow(1.09,Math.min(22,n-1))
     const ev = []
-    // Regular infected hold the bridge until the final encounter.
-    for(let row=0;row<15;row++)for(let j=0;j<10;j++){
-      ev.push({t:0,k:'z',type:0,x:-4.21+j*.94+R(-.34,.34),z:-10.2-row*1.07+R(-.46,.46)-(j>=7?2.15:0),front:true})
+    // Put the whole finite formation on the bridge. The rear ranks use the same
+    // simulation as the front ranks, so there is no scenery crowd to fade out.
+    const total=Math.min(Ents.zMax,300+20*(n-1))
+    const rows=total/10
+    const flanks=[.37,.72].map((fraction,i)=>({
+      row:Math.floor(rows*(i ? .87 : .51)),side:r()<.5?-1:1,at:dur*fraction
+    }))
+    for(let row=0;row<rows;row++)for(let j=0;j<10;j++){
+      const flank=flanks.find(f=>row>=f.row && row<f.row+Math.min(5,1+n) && j===(f.side<0?0:9))
+      const runner=!flank && row>=15 && r()<Math.min(.25,.04*n)
+      ev.push({t:0,k:'z',type:0,x:-4.21+j*.94+R(-.34,.34),
+        z:-10.2-row*1.25+R(-.46,.46)-(j>=7?2.15:0),
+        rushAt:flank?flank.at+(row-flank.row)*.42:runner?R(4,dur*.64):0,
+        rushSide:flank?.side, rushType:flank && n>4?3:1})
     }
-    const count=Math.min(14,9+Math.floor(n/3))
-    for(let t=1.5;t<dur-3;t+=.75)for(let j=0;j<count;j++){
-      ev.push({k:'z',t:t+j*.065,type:r()<Math.min(.28,.04*n)?1:0,x:R(-4.5,4.3),z:R(-27,-24)})
-    }
-    for(const t of [dur*.37,dur*.72]){
-      const side=r()<.5?-1:1
-      ev.push({t:t-1.7,k:'warning',side})
-      for(let i=0;i<Math.min(5,1+n);i++) ev.push({t:t+i*.42,k:'z',type:n>4?3:1,x:side*4.6,z:-14})
-    }
+    for(const f of flanks)ev.push({t:f.at-1.7,k:'warning',side:f.side})
     for(let i=0;i<3;i++)ev.push({t:i*dur/3,k:'crate',x:4.34,z:i?-13:-5.85,
       hits:268+Math.min(250,(n-1)*14),reward:['grenade','weapon','rate'][i]})
-    ev.push({t:dur-3,k:'warning',side:0})
     ev.sort((a, b) => a.t - b.t)
     return {
-      n, dur, ev, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,22))), spdMul: Math.min(1.18,.8+.035*n),
-      bossName: BOSS_NAMES[(n - 1) % BOSS_NAMES.length], minionT: n >= 2 ? Math.max(1.3, 3.6 - 0.12 * n) : 0,
+      n, dur, ev, total, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,22))), spdMul: Math.min(1.18,.8+.035*n),
+      bossName: BOSS_NAMES[(n - 1) % BOSS_NAMES.length],
       throwGap: Math.max(2.2, 5 - 0.2 * n),
     }
   },
@@ -555,10 +558,11 @@ const Game = {
     World.update(h, this.clock)
 
     // Timeline.
-    while (this.ev < L.ev.length && L.ev[this.ev].t <= this.t) {
+    while (this.phase === 'waves' && this.ev < L.ev.length && L.ev[this.ev].t <= this.t) {
       const e = L.ev[this.ev++]
       if (e.k === 'z') this.pending.push(e)
       else if (e.k === 'warning') {
+        if(!run.raid && !Ents.live.some(z=>z.rushAt>=e.t && z.rushSide===e.side))continue
         run.alert = e.side
         run.alertEnd = this.t + 1.7
         Sound.signal(e.side)
@@ -570,16 +574,13 @@ const Game = {
     while (this.pending.length) {
       const e = this.pending[0]
       const zb = Ents.spawnZombie(e.type, e.x, e.z ?? (-36 - Math.random() * 5), L.hpMul)
-      if (!zb) {
-        // A saturated mobile pool should never build up a backlog past the boss.
-        if(!run.raid && !e.front) { this.pending.shift(); continue }
-        break
-      }
+      if (!zb) break
       zb.speed = run.raid ? ZTYPES[e.type].speed*1.12 : zb.speed*L.spdMul
       if (!run.raid) {
         zb.dmg *= Math.min(1,.33+L.n*.05)
         zb.coin = Math.random()<.17 ? 1 : 0
-        if (e.front) { zb.speed *= .81; zb.scale*=1.055 }
+        zb.speed *= .81; zb.scale*=1.055
+        zb.rushAt=e.rushAt; zb.rushType=e.rushType; zb.rushSide=e.rushSide
         if (!e.type) zb.hp=zb.max=2.5*L.hpMul
       }
       this.pending.shift()
@@ -596,7 +597,7 @@ const Game = {
     // Shooting.
     run.boost = Math.max(0, run.boost-h)
     if (!run.boost && !run.bossKilled) run.charge = Math.min(100, run.charge + h*4)
-    if (run.charge === 100 && !run.notified) {
+    if (this.phase!=='inbound' && run.charge === 100 && !run.notified) {
       run.notified = true
       Sound.rack()
       if (!UI.hintText && !run.taught && (run.raid || run.n <= 2)) {
@@ -607,7 +608,7 @@ const Game = {
     const W = WEAPONS[run.wpn], interval = W.rate / run.rateMul / (run.boost ? 1.85 : 1)
     let fired = 0
     for (const s of this.squad) {
-      if (!s.alive) continue
+      if (!s.alive || this.phase==='inbound') continue
       s.fireT -= h
       while (s.fireT <= 0) { Bullets.fire(s, run.wpn, run.dmgMul); s.fireT += interval; fired++ }
     }
@@ -640,7 +641,18 @@ const Game = {
     this.updateBlasts(h)
     this.updateCrates(h)
     this.updateGates(h)
-    if (this.phase === 'waves' && this.t >= L.dur && !this.pending.length) this.startBoss()
+    if(!run.raid && this.phase==='waves'){
+      run.remaining=Ents.live.length+this.pending.length
+      if(!run.remaining){
+        // Let the final death play out. The warning and pause use simulation time.
+        this.phase='inbound'
+        run.alert=0
+        run.alertEnd=this.t+1.7
+        UI.hint(null)
+        UI.banner('HORDE CLEARED','#8df3ff',1.1)
+        Sound.signal(0)
+      }
+    }else if(this.phase==='inbound' && this.t>=run.alertEnd)this.startBoss()
     if (Ents.boss) this.updateBoss(h)
     this.updateRocks(h)
     FX.update(h)
@@ -665,8 +677,15 @@ const Game = {
   updateZombies(h) {
     const live = Ents.live
     for (let i = live.length - 1; i >= 0; i--) {
-      const zb = live[i], T0 = ZTYPES[zb.type]
+      const zb = live[i]
+      if(zb.rushAt && this.t>=zb.rushAt && zb.state==='walk'){
+        const type=ZTYPES[zb.rushType]
+        zb.type=zb.rushType;zb.rushAt=0;zb.limp=false
+        zb.speed=type.speed*this.L.spdMul
+        zb.steer=type.steer
+      }
       Ents.impulseStep(zb,h)
+      const T0=ZTYPES[zb.type]
       zb.flash = Math.max(0, zb.flash - h)
       if (zb.state === 'attack') {
         const s = zb.target
@@ -689,12 +708,12 @@ const Game = {
       // Lurch forward on the planted foot. Animation and translation share the same rate.
       const v = zb.speed * (zb.type === 0 ? 1 + (zb.limp?.12:.045)*Math.sin(zb.animT*6.283/Chars.clips.shamble.dur) : 1)
       let dirx = 0, dirz = 1
-      const s = this.nearestSoldier(zb.x, zb.z)
-      if (s && zb.z > -10) {
+      const s = zb.z > -10 && this.nearestSoldier(zb.x, zb.z)
+      if (s) {
         const dx = s.x - zb.x, dz = s.z - zb.z, d = Math.hypot(dx, dz) || 0.01
         if (d < zb.r + 0.55) { zb.state = 'attack'; zb.target = s; zb.atkT = 0; zb.hitDone = false; continue }
         dirx = U.clamp(dx / d, -zb.steer / v, zb.steer / v); dirz = Math.sqrt(Math.max(0.05, 1 - dirx * dirx)) * Math.sign(dz || 1)
-      } else if (s) dirx = .06*Math.sin(zb.animT*1.6)
+      } else dirx = .06*Math.sin(zb.animT*1.6)
       // Approach the open side of a container instead of marching through it.
       for(const c of Ents.crates){
         const gap=c.z-5.88-zb.z
@@ -879,7 +898,7 @@ const Game = {
     // A bigger squad meets a tougher boss, so the fight always lasts.
     const hp = Math.round(L.bossHp * (0.55 + 0.1 * this.aliveCount()))
     const b = Ents.makeBoss(-36, hp, L.bossName, L.n)
-    b.x = this.squadX * 0.5; b.throwT = 4; b.minionT = L.minionT
+    b.x = this.squadX * 0.5; b.throwT = 4
     UI.bossBar(true, 1, L.bossName)
     // Crates still far down the street would shield the boss: they burst open with their reward.
     for (const c of Ents.crates.slice()) if (c.z < -18) this.openCrate(c)
@@ -949,11 +968,6 @@ const Game = {
       }
       if (b.actT >= SCRATCH_LEN) { b.actT = 0; b.hitDone = false }
     }
-    // Minions keep coming during the fight.
-    if (L.minionT) {
-      b.minionT -= h
-      if (b.minionT <= 0) { b.minionT = L.minionT; const zb = Ents.spawnZombie(Math.random() < 0.3 ? 1 : 0, U.rand(-4.6, 4.6), -50, L.hpMul); if (zb) zb.speed *= L.spdMul }
-    }
     UI.bossBar(true, b.hp / b.max, b.name)
   },
   randomSoldier() {
@@ -977,8 +991,6 @@ const Game = {
       UI.bossBar(true, 0, b.name)
       UI.banner('BOSS DEFEATED!', '#ffd23a', 1.8)
       Portal.happy()
-      for (let i = Ents.live.length - 1; i >= 0; i--) this.killZombie(Ents.live[i], true)
-      this.pending.length = 0
       for (const r of Ents.rocks.slice()) Ents.removeRock(r)
       for (const s of this.squad) if (s.alive) s.pose = 'idle'
       this.slow = 0.5; setTimeout(() => { this.slow = 1 }, 700)
