@@ -392,6 +392,8 @@ const UI = {
     U.$('#hintText').textContent = text
     U.$('#hintHand').hidden = !hand
     this.hintText = key || text
+    // Timed tips hold back the upgrade picker for a moment of game time so they can be read.
+    this.hintUntil = autoHide ? (Game.t || 0) + Math.min(2.6, autoHide) : 0
     if (autoHide) this._hintTimer = setTimeout(() => this.hint(null), autoHide * 1000)
   },
   banner(text, color, dur) {

@@ -119,7 +119,7 @@ const out = [], ok = (name, cond, info) => out.push((cond ? 'PASS ' : 'FAIL ') +
   ok('next level running, gameplayStart after the ad', await f.evaluate(() => Game.state === 'play') && log[log.length - 1] === 'gameplayStart', log.slice(-4).join(' > '))
   if (mode === 'ok') ok('free recruit joined', await f.evaluate(() => Game.squad.filter(s => s.temp).length === 8))
   // Game over → revive (once).
-  await f.evaluate(() => { window.__bot = null; for (const s of Game.squad) Game.damageSoldier(s, 999) })
+  await f.evaluate(() => { window.__bot = null; Game.run.lastStand = true; Game.run.shieldUntil = 0; for (const s of Game.squad) Game.damageSoldier(s, 999) })
   await f.waitForTimeout(1700)
   const deadShown = await f.evaluate(() => !U.$('#dead').hidden)
   ok('revive offered only with ads', deadShown === (mode === 'ok' || mode === 'fail'))
@@ -128,7 +128,7 @@ const out = [], ok = (name, cond, info) => out.push((cond ? 'PASS ' : 'FAIL ') +
     await f.click('#dRevive'); await f.waitForTimeout(900)
     if (mode === 'ok') {
       ok('revived and playing', await f.evaluate(() => Game.state === 'play' && Game.aliveCount() > 0))
-      await f.evaluate(() => { for (const s of Game.squad) Game.damageSoldier(s, 999) }); await f.waitForTimeout(1700)
+      await f.evaluate(() => { Game.run.lastStand = true; Game.run.shieldUntil = 0; for (const s of Game.squad) Game.damageSoldier(s, 999) }); await f.waitForTimeout(1700)
       ok('revive only once per run', await f.evaluate(() => U.$('#dead').hidden && !U.$('#results').hidden))
     } else ok('failed revive ad → no revive', await f.evaluate(() => Game.state !== 'play'))
   }

@@ -12,7 +12,8 @@ const [W, H] = size.split('x').map(Number)
   await p.evaluate(STAGE)
   const portrait = W / H < 0.9, square = Math.abs(W / H - 1) < 0.1
   const cam = portrait ? [2.2, 6.4, 8.8, -0.4, 1.2, -13] : square ? [2.4, 3.2, 9.6, -0.5, 4.2, -12] : [3.2, 4.6, 8.2, -0.6, 2.2, -12]
-  await p.evaluate(([cam]) => window.__stage({ level: 9, squad: 6, wpn: 6, horde: 75, tough: true, boss: true, bossZ: -27, bossX: -0.8, x: 0.5, near: -24, far: -10, brutes: 0.14, cam }), [cam])
+  const bossX = portrait || square ? -0.8 : 2.1
+  await p.evaluate(([cam, bossX]) => window.__stage({ level: 9, squad: 6, wpn: 6, horde: 75, tough: true, boss: true, bossZ: -27, bossX, x: 0.5, near: -24, far: -10, brutes: 0.14, cam }), [cam, bossX])
   await p.evaluate(async () => { for (let i = 0; i < 30; i++) { Game.step(1 / 60) } })
   await p.waitForTimeout(1600)
   // Freeze the action mid-blast (rendering continues, simulation stops) and hide the HUD.
@@ -22,8 +23,7 @@ const [W, H] = size.split('x').map(Number)
     const d = document.createElement('div')
     const big = Math.round(Math.min(innerWidth, innerHeight) * (pos === 'left' ? 0.19 : innerWidth === innerHeight ? 0.14 : 0.17))
     d.innerHTML = `<div style="position:fixed;inset:0;pointer-events:none;background:${pos === 'left' ? 'linear-gradient(90deg,#140a1cd0,#140a1c00 55%)' : 'linear-gradient(#140a1cd8,#140a1c00 40%)'}"></div>
-      <div class="logo" style="position:fixed;${pos === 'left' ? 'left:5%;top:9%;align-items:flex-start' : 'left:0;right:0;top:4%'};font-size:${big}px;margin:0">
-      <span class="l1">HORDE</span><span class="l2">GUNNERS</span></div>`
+      <img src="title.svg" alt="" style="position:fixed;${pos === 'left' ? 'left:5%;top:9%' : 'left:50%;transform:translateX(-50%);top:4%'};height:${Math.round(big * (pos === "left" ? 1.8 : 2.1))}px;filter:drop-shadow(2px 6px 2px #0007)">`
     document.body.appendChild(d)
   }, [pos, W, H])
   await p.waitForTimeout(300)

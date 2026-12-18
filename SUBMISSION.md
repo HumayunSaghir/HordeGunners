@@ -1,40 +1,35 @@
 # Horde Gunners: CrazyGames submission
 
-Review build. The existing store media shows the earlier version. Hold all cover and trailer work until gameplay approval.
+Submit **before 20 Dec 2026**. CrazyGames pauses new submissions from 21 Dec to 10 Jan. The covers and videos in `store/` show the current version.
 
 ## Form fields
 
 **Title:** Horde Gunners
 
 **Short description** (one line):
-Defend a suspension bridge against a zombie horde. Shoot the blue targets to earn guns and supplies, shoot open explosive containers and dodge a giant’s attacks.
+Hold the bridge with your squad against hundreds of zombies: pick upgrades, call in air support and bring down giant bosses.
 
 **Full description:**
-Horde Gunners is a fast arcade squad shooter. Lead an auto-firing squad from a flooded city through a container port, a snowy pass, a refinery and a neon skyline. Slide them left and right while the horde shambles, runs and sprints toward you. Watch for lunging runners, armored Breakers, ice spitters, explosive carriers and Shifters that dodge across lanes. Each district has its own boss. Watch the landing circles for rebounds, ice volleys and delayed eruptions. Charge Overdrive through time and kills, then trigger rapid fire. Clear every zombie on the bridge to draw out the giant boss, then dodge the debris it throws.
+Horde Gunners is a fast arcade squad shooter. Your gunners hold a bridge and fire on their own while hundreds of zombies charge toward them. Slide the squad across the road, shoot supply targets for better rifles and extra gunners, and blow open explosive containers that set off chain reactions through the horde.
 
-Land 20 shots on the blue target to unlock the AK-47 from the starting rifle. Keep shooting targets for reinforcements, fire rate upgrades and healing. Shoot the numbered red containers on the right to unleash a blast or upgrade your weapons.
+No two runs play the same. Helicopters fly in with air support, armored lines march forward, bridge sections collapse, ambushes hit from the flanks and survivors wait to be rescued. Every 30 seconds you pick one of three field upgrades: piercing rounds, explosive ammo, headshots, an escort drone, a shield or double fire rate. Build a different strategy every time.
 
-Replay sectors from the Route screen to improve your stars. Clear all five sectors in a tour with at least ten stars in total to unlock your next permanent rifle. A rotating daily campaign mission pays 150 coins.
+Each district ends with a giant boss that has armor plates to shoot off, several attack phases and a frenzy when wounded. Dodge its throws, break its armor and finish it in slow motion.
 
-Pick an attachment and formation in Upgrades. Watch the road for danger zones, choose a field upgrade as the horde thins, and line up your rifles with the boss’s gold armor targets.
-
-Play Endless Survival with four riflemen. Race for the five best scores on your save, unlock weekly uniforms and earn 300 coins per completed weekly mission. Finish a run from the pause screen or fight to the last gunner.
-
-Try the daily raid with two riflemen and 45 seconds on the clock. Chain kills for a personal best and earn 75 coins for your first survival each day.
-
-Earn coins and up to 3 stars every level, chain kill streaks for bonus coins, claim a daily gift and complete missions. Spend coins on permanent gunners, damage, fire rate and a stronger starting weapon. Levels get harder as you go, so smart upgrades matter.
+Five districts with their own weather and specialist zombies. Collect 20 rifles, rank them up through weapon mastery, unlock elite gunners and gold uniforms, earn medals and stars, and chase your best score in the weekly Survival mode and the daily raid.
 
 Features:
-- Endless levels, each ending in a boss fight
-- 20 automatic rifles with recorded gunfire, from the AR-01 to the AR-20 Apex
-- Start with 8 gunners and grow to 13
-- Daily gift, missions, stars and kill streaks
-- Permanent upgrades in the hangar
+- Hundreds of zombies on screen, with explosive chain reactions
+- Random events and three-choice field upgrades in every sector
+- Multi-phase bosses with breakable armor and slow-motion finishes
+- 20 rifles with recorded gunfire, weapon mastery and elite gunners
+- Campaign, daily raid and weekly Survival with a scoreboard
+- Daily gift, missions, medals, stars and record kill streaks
 - Works on phones, tablets and desktop
 
 **Controls:**
-- Desktop: drag with the mouse, or use A/D or the arrow keys, to move the squad. Shooting is automatic. Space activates Overdrive. P or Esc pauses.
-- Mobile: drag anywhere on the screen to move the squad. Tap Overdrive when charged.
+- Desktop: drag with the mouse, or use A/D or the arrow keys, to move the squad. Shooting is automatic. Space activates Overdrive. 1, 2 or 3 picks a field upgrade. P or Esc pauses.
+- Mobile: drag anywhere on the screen to move the squad. Tap Overdrive when charged, and tap a card to pick a field upgrade.
 
 **Category:** Shooting
 **Tags** (pick 5; these tag pages exist on CrazyGames): Zombie, Shooting, 3D, Horde Survival, Casual
@@ -50,7 +45,11 @@ The upload form does not accept zip files. **Upload the unpacked folder.**
 | Game build (Basic Launch, no ads) | `release/CrazyGames-Basic/` (the whole folder) |
 | Game build (Full Launch, rewarded ads) | `release/CrazyGames/` (only if CrazyGames asks for the Full build later) |
 
-Launch media is pending review. Leave the existing files in `store/` out of this build.
+| Landscape cover 1920×1080 | `store/cover-1920x1080.jpg` |
+| Portrait cover 800×1200 | `store/cover-800x1200.jpg` |
+| Square cover 800×800 | `store/cover-800x800.jpg` |
+| Landscape preview video | `store/preview-landscape-1920x1080.mp4` (18 s, no sound) |
+| Portrait preview video | `store/preview-portrait-1080x1620.mp4` (18 s, no sound) |
 
 To rebuild the folders, run in PowerShell inside the project folder:
 `powershell -ExecutionPolicy Bypass -File .\package.ps1`
@@ -62,7 +61,7 @@ To rebuild the folders, run in PowerShell inside the project folder:
 3. Go to the CrazyGames Developer Portal → Submit game.
 4. Fill in the title, descriptions, controls, category, tags and orientation from above.
 5. Upload the folder `release/CrazyGames-Basic` as the game files.
-6. Wait for approval of updated launch media before uploading covers or videos.
+6. Upload the three covers and the two videos.
 7. Open the portal's preview/QA tool, then play level 1, pause and resume, finish a level, and open the hangar.
 8. Submit.
 

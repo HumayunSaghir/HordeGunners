@@ -107,7 +107,8 @@ const Tactics={
     const x=U.clamp(Game.squadX,-4.5,4.5),side=x>0?-1:1
     const add=(center,width,delay,power)=>{
       const span=Game.squadHalf>2.5?1.34:width
-      r.ground.push({center,width:Math.min(width,span),delay,power,site,start:Game.t})
+      // New players learn the warning in the first sectors before it hurts.
+      r.ground.push({center,width:Math.min(width,span),delay,power:power*(r.n===1?.35:r.n===2?.7:1),site,start:Game.t})
     }
     // Leave at least one clear escape route, even when hugging a rail.
     if(site===0)add(x,2.05,2.35,29)
@@ -216,7 +217,9 @@ const Tactics={
     }
     if(r.remaining>18 && Game.t>=r.nextRush)this.rally(r)
     if(r.remaining>24 && Game.t>=r.nextHazard && !r.options)this.warn(r,L.site)
-    if(((!r.offered && r.remaining<L.total*.57) || Game.t>=r.nextPick) && !r.options && !r.ground.length && r.remaining>18)this.offer(r)
+    // A first-sector tutorial tip is read before the picker replaces it.
+    const tip=(UI.hintText && Game.t<UI.hintUntil)||(r.n===1 && !(Save.d.tut&4))
+    if(((!r.offered && r.remaining<L.total*.57) || Game.t>=r.nextPick) && !r.options && !r.ground.length && r.remaining>18 && !tip)this.offer(r)
     this.ground(r)
   },
   boss(b){

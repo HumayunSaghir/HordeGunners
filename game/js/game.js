@@ -131,7 +131,8 @@ const Game = {
     const px = w * h * this.basePR * this.basePR, budget = Input.touchUI ? (Save.d.quality < 0 ? 1.12e6 : 1.6e6) : (this.quality === 2 ? 3.7e6 : 2.4e6)
     if (px > budget) this.basePR *= Math.sqrt(budget / px)
     // Scale only the extra retina samples, never halve a native-resolution scene.
-    this.minScale = Math.min(1, (Input.touchUI && w*h < 500000 ? 1.25 : 1) / this.basePR)
+    // Desktop may trade up to 20% resolution for a steady frame rate; phones keep at least 1 CSS pixel.
+    this.minScale = Math.min(1, (Input.touchUI ? (w*h < 500000 ? 1.25 : 1) : .8) / this.basePR)
     this.dynScale = Math.max(this.minScale,this.dynScale)
     this.renderer.setPixelRatio(this.basePR * this.dynScale)
     this.renderer.setSize(w, h, false)
@@ -231,8 +232,9 @@ const Game = {
     if (Save.d.quality < 0 && (this.dynScale <= this.minScale || avg > 1/35) && avg > 1 / 44 && this.quality > 0) {
       if (++this.slowSecs >= 2)this.lowerAtBreak=true
     } else this.slowSecs = 0
-    if (avg > 1 / 53) { s = Math.max(this.minScale, s * (avg>1/35 ? .82 : .92)); this.fpsGood = 0 }
-    else if (avg < 1 / 57) { if (++this.fpsGood >= 3 && s < 1) { s = Math.min(1, s * 1.06); this.fpsGood = 0 } }
+    // Aim for a steady 60: trim resolution as soon as the average slips under about 57 fps.
+    if (avg > 1 / 56.5) { s = Math.max(this.minScale, s * (avg>1/35 ? .82 : avg>1/50 ? .9 : .95)); this.fpsGood = 0 }
+    else if (avg < 1 / 59) { if (++this.fpsGood >= 5 && s < 1) { s = Math.min(1, s * 1.05); this.fpsGood = 0 } }
     else this.fpsGood = 0
     if (s !== this.dynScale) { this.dynScale = s; this.renderer.setPixelRatio(this.basePR * s) }
   },
@@ -507,7 +509,8 @@ const Game = {
   makeLevel(n) {
     const r = U.rng(n * 9301 + 49297), R = (a, b) => a + r() * (b - a)
     const dur = n === 1 ? 40 : Math.min(46 + n * 2.5, 66)
-    const hpMul = Math.pow(1.09,Math.min(22,n-1))
+    // Gentle for the first tour, then steeper so permanent upgrades keep mattering.
+    const hpMul = Math.pow(1.09,Math.min(5,n-1))*Math.pow(1.13,U.clamp(n-6,0,34))
     const ev = []
     // Put the whole finite formation on the bridge. The rear ranks use the same
     // simulation as the front ranks, so there is no scenery crowd to fade out.
@@ -537,7 +540,7 @@ const Game = {
       hits:Math.ceil((268+Math.min(250,(n-1)*14))*(site===1 ? .75 : 1)),reward:cargo[i]})
     ev.sort((a, b) => a.t - b.t)
     return {
-      n, site, dur, ev, total, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,22))), spdMul: Math.min(1.18,.8+.035*n)*(site===2 ? .85 : 1),
+      n, site, dur, ev, total, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,5))*Math.pow(1.18,U.clamp(n-6,0,34))), spdMul: Math.min(1.18,.8+.035*n)*(site===2 ? .85 : 1),
       bossName: Encounters.roster[site].boss,
       throwGap: Math.max(2.2, 5 - 0.2 * n),
     }
@@ -664,7 +667,8 @@ const Game = {
     const W = WEAPONS[run.wpn], interval = W.rate / run.rateMul / (run.doubleUntil>this.t ? 2 : run.boost ? 1.85 : 1)
     let fired = 0
     for (const s of this.squad) {
-      if (!s.alive || this.phase==='inbound') continue
+      // Hold fire while the horde is gone or the boss is already falling.
+      if (!s.alive || this.phase==='inbound' || run.bossKilled) continue
       s.fireT -= h
       while (s.fireT <= 0) { Bullets.fire(s, run.wpn, run.dmgMul); s.fireT += interval * W.cycle[s.round=(s.round+1)%4]; fired++ }
     }
@@ -878,7 +882,16 @@ const Game = {
     run.combo++; run.comboT = 1.6
     if (run.combo > run.bestCombo) run.bestCombo = run.combo
     UI.combo(run.combo)
-    if (run.combo % 30 === 0 && !run.raid) { const b = Math.min(6,run.combo / 15); run.coins += b; UI.banner(run.combo + ' KILL STREAK! +' + b, '#ffd23a', 1); Sound.combo(run.combo) }
+    // Beating the saved best streak is announced once per run.
+    if (!run.raid && !run.streakRecord && Save.d.bestCombo >= 40 && run.combo === Save.d.bestCombo + 1) {
+      run.streakRecord = true
+      UI.banner('NEW RECORD STREAK!', '#ffe36a', 1.2); Sound.combo(60)
+    }
+    if (run.combo % 30 === 0 && !run.raid) {
+      // Coins every 30 kills; the banner only at milestones so event callouts stay readable.
+      const b = Math.min(6,run.combo / 15); run.coins += b
+      if (run.combo === 30 || run.combo === 60 || run.combo % 150 === 0) { UI.banner(run.combo + ' KILL STREAK!', '#ffd23a', 1); Sound.combo(run.combo) }
+    }
     if (!run.raid && zb.coin && (zb.type === 2 || Math.random() < 0.08)) UI.floatText('+' + zb.coin, zb.x, 2.4 * zb.scale, zb.z, '#ffd23a', 1, true)
     if (zb.type === 2) { FX.coins(zb.x, 1.5, zb.z, 6); Sound.coin() }
   },

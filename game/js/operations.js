@@ -70,7 +70,8 @@ const Ops={
     if(r.event==='rescue'){
       c.rescue=true
       c.hits=c.max=Math.ceil(c.max*.55)
-      UI.hint('Shoot the marked cargo to rescue a gunner',false,3)
+      if(r.options)UI.toast('Shoot the teal cargo to rescue a gunner')
+      else UI.hint('Shoot the teal cargo to rescue a gunner',false,3)
     }
     if(r.gold || c.rescue){
       c.gold=r.gold

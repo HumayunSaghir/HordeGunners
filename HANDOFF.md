@@ -74,7 +74,21 @@ Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 - Use Space or tap Overdrive for at least four seconds of rapid fire at full charge. Time and kills build charge. Close-range strikes clear enemies inside the muzzle.
 - Directional warnings precede runner attacks. The boss enters frenzy at 45% health and adds a second landing zone from level 2.
 - `node dev/combat.cjs` checks rapid fire, pause, frenzy, reset and responsive menus.
-- Old store material is pending replacement after gameplay review.
+- Store covers and both preview videos were re-rendered from the bridge version on 18 Dec 2026.
+
+## Field events and upgrades (operations.js, tactics.js)
+- One random event per sector at about 31% of its length: air support (helicopter strikes), an armored line, a bridge collapse, or a rescue cargo that adds a gunner. Sector 1 is always the rescue. Gold cargo (16% from sector 2) pays 100 coins and full Overdrive.
+- Field upgrades: three cards about every 32 s (keys 1–3). Permanent picks (piercing, blast rounds, marksman headshots, escort drone, fast cycle) never repeat within a sector; shield and double time are timed. A timed tip holds the picker back for up to 2.6 s so it can be read.
+- Boss: armor plate (gold ring) on one shoulder, a second plate at 72% health, frenzy at 45%, armor stripped and the boss charging at 30%. The kill plays in slow motion with a camera push-in, and the squad ceases fire.
+- Last stand: the final gunner gets 3 s of shield and a full Overdrive.
+- Weapon mastery: kills per rifle give ranks at 150/600/1,500. Rank 2 rifles unlock up to three elite gunners; rank 3 unlocks the gilded uniform. Medals pay 75 coins once each. Run `node dev/operations.cjs`.
+- Kill streak: coins every 30 kills; the banner shows at 30, 60 and every 150, and once per run for a new record streak (record ≥ 40).
+
+## Difficulty (18 Dec 2026)
+- Zombie health: ×1.09 per sector up to sector 6, then ×1.13. Boss: ×1.16, then ×1.18.
+- Ground hazards deal 35% damage in sector 1 and 70% in sector 2, so a player who never moves still clears sector 1.
+- Strong scripted player that buys upgrades (`node dev/progress.cjs 30 6`): first try through sector 25, first retries at 26–30. Sectors last 35–70 s.
+- Frame rate (Intel UHD laptop, 1366×768, about 240 zombies): 59 fps on desktop (dynamic resolution may drop to 80% there), 59.7 fps in phone emulation.
 
 ## Earlier build results (before the combat revision)
 - All tests pass, with no console errors.

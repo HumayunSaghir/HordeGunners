@@ -55,7 +55,10 @@ const [W, H] = size.split('x').map(Number)
     rec.start(250)
     const t0 = performance.now()
     await wait(0.9); showCover = false
-    await wait(7.6)
+    await wait(2.8)
+    // Air support sweeps the horde mid-scene.
+    try { Game.run.event = 'air'; Ops.trigger(Game.run) } catch (e) { }
+    await wait(4.8)
     // Scene B: the boss fight with machine guns, ending in the boss's defeat.
     window.__stage({ level: 9, squad: 6, wpn: 6, boss: true, bossZ: -22, horde: 22, near: -30, far: -12, throwT: 1.2, cam })
     for (const s of Game.squad) s.hp = s.max = 1e6
