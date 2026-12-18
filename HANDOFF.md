@@ -9,7 +9,7 @@ Run `node dev/bridge.cjs` to check the opening formation and both reward mechani
 Download realistic-zombie-man.glb, zombie-woman-character.glb and zombie-office-worker.glb from Mint using assets-src/CREDITS-SOURCES.md. Put them in dev/out/. After baking assets-chars.js, run `node dev/bake/bake.cjs bridge.html BRIDGE_CAST game/js/bridge-cast.js` to bind the static models to the Quaternius animation skeleton, generate both detail levels and render the distant crowd sheet.
 
 ## Folder map
-- `game/`: the game itself. Scripts load in this order: util, input, audio, world, chars, assets-chars, assets-guns, assets-sfx, bridge-cast, bridge, entities, weapons, effects, ui, portal, game. The music files (`music-menu.js`, `music-battle.js`, `music-boss.js`) are added after the menu appears, so the first load stays small.
+- `game/`: the game itself. Scripts load in this order: util, input, audio, world, chars, assets-chars, assets-guns, assets-sfx, bridge-cast, bridge, entities, weapons, effects, ui, portal, campaign, encounters, tactics, survival, game. The music files (`music-menu.js`, `music-battle.js`, `music-boss.js`) are added after the menu appears, so the first load stays small.
   - `util.js`: helpers and saving (`Save`, `Store`), including stars, the daily gift and mission progress
   - `input.js`: drag, keys and the pause key; blocks page scroll and zoom
   - `audio.js`: real gunshot recordings per gun, three music tracks with cross-fades, and synthesised effects
@@ -33,6 +33,11 @@ Download realistic-zombie-man.glb, zombie-woman-character.glb and zombie-office-
 - `dev/`: tests and tools. Run `npm install` once; they use the installed Chrome.
 
 ## Tuning
+- Campaign tactics live in game/js/tactics.js. At 43% cleared, tap either field upgrade or press 1 or 2. After seven seconds an automatic choice keeps play moving. The gold shoulder target is matched to the bullet lane. A second plate appears at 72% health, and frenzy starts at 45%.
+- Upgrades → Loadout selects a rifle attachment, formation and uniform. The campaign alone uses attachment and formation stats. Stars require zero losses and 60% average health for three, plus two hazard dodges or one plate from sector 2 onward.
+- Survival uses four gunners and an AK-47. Bank the score from Pause or fight to a wipe. The weekly board holds five results per save across four selectable call signs. A new mission begins Monday 09:00 UTC. Uniforms persist after reset. Scores earn 100 per kill, 150 extra per specialist, 25 per best streak kill and 500 per wave cleared.
+- Global Survival ranking requires an invitation from CrazyGames. Configure the points leaderboard to keep the highest score, descending, without accumulation. For a Full build, set HG_SCORE_KEY in the packaging environment to the client encryption key from the portal. It is visible in that build. Never use a server API key here. With the variable absent, only the per-save board is used. Verify submitScore in the CrazyGames preview before going live. See https://docs.crazygames.com/sdk/leaderboards-client/
+- Run node dev/pacing.cjs to compare stationary and lane-sweeping strategies. Run node dev/survival.cjs to exercise modes, gear, dodges, perks, save migration, weekly rollover and score encryption against a mock SDK.
 - District specialists and boss volleys are in game/js/encounters.js. The level generator replaces walkers in the existing formation and never adds another wave. Run node dev/encounters.cjs for all five attack patterns, warning radii, pause and cleanup.
 - The Route screen groups sectors into tours of five. Each tour awards the next permanent rifle once all five are cleared with at least ten total stars. At the weapon cap it pays 1,000 coins instead. Perks derive from best stars across the campaign. Save.d.tours records paid tours.
 - Campaign and Districts in game/js/campaign.js control the daily campaign objective, perks, tour reward and scenery. The 150-coin daily payment is separate from the ad-eligible level total and resets at midnight UTC. The raid uses a rotating environment without campaign perks.

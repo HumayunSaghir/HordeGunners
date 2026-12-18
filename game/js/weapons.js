@@ -92,17 +92,17 @@ const Bullets = {
     let aim = 0, nearest = 16
     for (const z of Ents.live) {
       const dz = mz - z.z, dx = z.x - mx
-      if (dz > 0 && dz < nearest && Math.abs(dx) < (Game.run.raid ? .88 : 1.75)) {
+      if (dz > 0 && dz < nearest && Math.abs(dx) < (Game.run.raid ? .88 : Game.run.assist)) {
         nearest = dz
-        aim = U.clamp(Math.atan2(dx,dz), -.28, .28)
+        aim = U.clamp(Math.atan2(dx,dz), -.18, .18)
       }
     }
     // Aim the left flank at the actual target. Keep the inside flank fighting.
     if(Game.run.supply && !Game.run.railLock && Game.squadX < -3.2 && mx < -3.5)
       aim=Math.atan2(-5.84-mx,mz+4.77)
-    const a = (Game.squadX>2.65 && Ents.crates.length ? 0 : aim) + U.rand(-W.spread,W.spread)
+    const a = (Game.squadX>2.65 && Ents.crates.length ? 0 : aim) + U.rand(-W.spread,W.spread)*(Game.run.spread||1)
     this.spawn(mx,my,mz,Math.sin(a)*W.speed,-Math.cos(a)*W.speed,W.life,W.dmg*dmgMul,
-      W.pierce + (Game.run.raid || !Game.run.boost ? 0 : 1),wi,0)
+      W.pierce + (Game.run.pierce||0) + (Game.run.raid || !Game.run.boost ? 0 : 1),wi,0)
     FX.muzzle(mx, my, mz, wi); if (W.shell) FX.shell(s.x - 0.25, my - 0.15, s.z - 0.4, W.shell)
     s.recoil = W.recoil; s.shootT = 0
   },

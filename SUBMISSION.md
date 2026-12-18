@@ -16,6 +16,10 @@ Land 20 shots on the blue target to unlock the AK-47 from the starting rifle. Ke
 
 Replay sectors from the Route screen to improve your stars. Clear all five sectors in a tour with at least ten stars in total to unlock your next permanent rifle. A rotating daily campaign mission pays 150 coins.
 
+Pick an attachment and formation in Upgrades. Watch the road for danger zones, choose a field upgrade as the horde thins, and line up your rifles with the boss’s gold armor targets.
+
+Play Endless Survival with four riflemen. Race for the five best scores on your save, unlock weekly uniforms and earn 300 coins per completed weekly mission. Finish a run from the pause screen or fight to the last gunner.
+
 Try the daily raid with two riflemen and 45 seconds on the clock. Chain kills for a personal best and earn 75 coins for your first survival each day.
 
 Earn coins and up to 3 stars every level, chain kill streaks for bonus coins, claim a daily gift and complete missions. Spend coins on permanent gunners, damage, fire rate and a stronger starting weapon. Levels get harder as you go, so smart upgrades matter.

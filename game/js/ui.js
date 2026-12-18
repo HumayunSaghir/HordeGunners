@@ -85,6 +85,11 @@ const UI = {
     for (let i = 0; i < 70; i++) this.floats.push({ on: false })
     for (const c of U.$$('canvas.uicon')) Icons.draw(c.getContext('2d'), c.dataset.icon, c.width)
     const on = (id, f) => U.$(id).addEventListener('click', e => { Sound.unlock(); Sound.click(); f(e) })
+    document.querySelectorAll('#fieldPick button').forEach((b,i)=>b.onclick=()=>Tactics.choose(i))
+    window.addEventListener('keydown',e=>{
+      if(!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && (e.code==='Digit1'||e.code==='Digit2'))Tactics.choose(e.code==='Digit1'?0:1)
+    })
+    Survival.bind(on)
     on('#bPlay', () => Game.start())
     on('#bRoute',()=>this.showRoute())
     on('#routeBack',()=>this.showMenu())
@@ -154,7 +159,7 @@ const UI = {
 
   // ---------- screens ----------
   hideAll() {
-    for (const id of ['menu', 'route', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
+    for (const id of ['menu','survival','standings','gear', 'route', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
     this.current = null
   },
   show(id) { this.hideAll(); U.$('#' + id).hidden = false; this.current = id },
@@ -232,7 +237,8 @@ const UI = {
     if (n < 30) { if (el.classList.contains('on')) el.classList.remove('on'); return }
     el.classList.add('on')
     const b = U.$('#comboN'); b.textContent = n
-    b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump')
+    // Avoid forcing layout once per casualty in a blast.
+    if(n%10===0)b.animate?.([{transform:'scale(1.15)'},{transform:'scale(1)'}],{duration:150})
   },
   hurtFlash() {
     const v = U.$('#vign'); v.classList.add('on')
@@ -240,11 +246,12 @@ const UI = {
   },
   showHud(L, resumed) {
     this.hideAll()
+    U.$('#fieldPick').hidden=!Game.run.options
     U.$('#hud').hidden = false
     U.$('#hLevel').textContent = 'SECTOR ' + L.n
     if (!resumed) { U.$('#banner').classList.remove('on'); this.combo(0); U.$('#bossbar').hidden = true; this.hint(null); this._lastCoins = -1; this._lastProg = -1; for (const f of this.floats) f.on = false }
   },
-  showPause() { this.show('pause'); this.hint(null) },
+  showPause() { U.$('#pQuit').textContent=Game.run.endless?'Bank score & end run':'Quit to menu'; this.show('pause'); this.hint(null) },
   showSettings(from) {
     this._settingsFrom = from
     this.show('settings')
@@ -322,6 +329,7 @@ const UI = {
     U.$('#rTitle').classList.toggle('red', !won)
     const lines = [['Zombies defeated', run.kills], ['Coins from kills', '+' + run.coins]]
     if (won) lines.push(['Boss + level bonus', '+' + U.fmt(run.bonus)])
+    if(run.evades || run.plates)lines.push(['Dodges / armor breaks',run.evades+' / '+run.plates])
     if (run.bestCombo >= 5) lines.push(['Best kill streak', run.bestCombo])
     else lines.push(['Tip', Game.canAffordAny() ? 'Buy upgrades!' : 'Shoot crates'])
     U.$('#rLines').innerHTML = lines.map(l => '<div><span>' + l[0] + '</span><span>' + l[1] + '</span></div>').join('')
@@ -357,7 +365,7 @@ const UI = {
   hint(text, hand, autoHide, key) {
     const el = U.$('#hint')
     clearTimeout(this._hintTimer)
-    if (!text) { el.hidden = true; this.hintText = null; return }
+    if (!text || Game.run?.options) { el.hidden = true; this.hintText = null; return }
     el.hidden = false
     U.$('#hintText').textContent = text
     U.$('#hintHand').hidden = !hand
@@ -409,6 +417,7 @@ const UI = {
     if (G.state !== 'play' && G.state !== 'paused' && G.state !== 'dead') return
     g.setTransform(this.pr, 0, 0, this.pr, 0, 0)
     const cam = G.cam, s = this.s, run = G.run
+    Tactics.draw(g,cam,run)
     const pct = Math.floor(run.charge), surge = U.$('#surge')
     const label = run.boost ? '×1.85  ' + run.boost.toFixed(1) + 's' : pct < 100 ? pct + '%' : Input.touchUI ? 'TAP · RAPID FIRE' : 'SPACE · RAPID FIRE'
     if (surge.lastElementChild.textContent !== label) {
@@ -418,6 +427,7 @@ const UI = {
     }
     const warning = run.alertEnd > G.t
     const title = warning ? (run.alert < 0 ? '◀ LEFT FLANK' : run.alert ? 'RIGHT FLANK ▶' : 'BOSS INBOUND') :
+      run.endless ? 'WAVE '+(run.waves+1)+' / '+run.kills+' KILLS' :
       run.raid ? 'RAID  /  ' + Math.ceil(G.L.dur-G.t) + 's' :
       'SECTOR ' + run.n + (G.phase==='waves' ? '  /  ' + run.remaining + ' LEFT' : '  /  BOSS')
     const level = U.$('#hLevel')
@@ -434,13 +444,13 @@ const UI = {
       g.fillRect(0,0,this.w,this.h)
     }
     // HUD texts (only touch the DOM when something changed).
-    const points = run.raid ? G.raidScore() : run.coins
+    const points = run.endless ? Survival.score() : run.raid ? G.raidScore() : run.coins
     if (points !== this._lastCoins) {
       this._lastCoins = points
       U.$('#hCoins').previousElementSibling.hidden = run.raid
       U.$('#hCoins').textContent = U.fmt(points)+(run.raid?' PT':'')
     }
-    const prog = run.raid ? Math.min(1,G.t/G.L.dur) : 1-run.remaining/G.L.total
+    const prog = run.endless ? Math.min(1,(run.kills-run.waveKills)/run.waveSize) : run.raid ? Math.min(1,G.t/G.L.dur) : 1-run.remaining/G.L.total
     if (prog !== this._lastProg) { this._lastProg = prog; U.$('#hProg').style.width = (prog * 100).toFixed(1) + '%' }
     const key = run.wpn + ':' + G.aliveCount()
     if (key !== this._wkey) {
@@ -451,7 +461,7 @@ const UI = {
       const wi = U.$('#wIcon'), wc = wi.getContext('2d'); wc.clearRect(0, 0, wi.width, wi.height); wc.drawImage(Icons.gun(WEAPONS[run.wpn].gun, wi.width, wi.height), 0, 0)
     }
     // Keep the warning attached to a moving attacker.
-    if(!run.raid && G.phase==='waves'){
+    if((!run.raid || run.endless) && G.phase==='waves'){
       const spec=Encounters.roster[G.L.site]
       for(const z of Ents.live){
         if(z.variant<0 || z.z < -15)continue

@@ -57,7 +57,12 @@ async function check(){
           check(rocks.length===2 && rocks[1].x1===3,'reacquire')
         }
         const name=b.name
-        Game.hitBoss(b.max+1,0,0,0,0)
+        Game.hitBoss(b.plateMax+1,0,b.x+b.plateSide*1.07,4,b.z)
+        check(b.plate===0 && Game.run.plates===1,'armor break bonus')
+        Game.hitBoss(b.max*.2,0,b.x,0,b.z)
+        Game.updateBoss(1/60)
+        check(b.stage===2 && b.plate>0,'second armor phase')
+        Game.hitBoss(2*b.max,0,0,0,0)
         Game.step(1/60)
         check(!rocks.length && !FX.rings.some(r=>r.used),'hazard cleanup')
         // Render a full-sized volley for visual inspection.

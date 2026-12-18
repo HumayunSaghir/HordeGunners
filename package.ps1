@@ -27,6 +27,11 @@ $builds = [ordered]@{
 }
 $html = [System.IO.File]::ReadAllText("$root/game/index.html", $utf8)
 if (-not $html.Contains('</title>')) { throw 'index.html has no </title>' }
+# Optional CrazyGames client leaderboard key, only after an invitation.
+if ($env:HG_SCORE_KEY) {
+  if ($env:HG_SCORE_KEY -notmatch '^[A-Za-z0-9+/]{43}=$') {throw 'Expected a 32-byte Base64 leaderboard encryption key'}
+  $builds['CrazyGames'] += '<script>window.HG_SCORE_KEY="' + $env:HG_SCORE_KEY + '"</script>'
+}
 foreach ($name in $builds.Keys) {
   $dir = "$root/release/$name"
   if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }

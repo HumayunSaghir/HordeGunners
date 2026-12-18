@@ -52,7 +52,7 @@ const Game = {
     LP.set(0.7, 'Connecting')
     await Portal.init()
     Input.setTouch(Input.touchUI)
-    this.quality = Save.d.quality >= 0 ? Save.d.quality : 1
+    this.quality = Save.d.quality >= 0 ? Save.d.quality : Input.touchUI ? 0 : 1
     LP.set(0.76, 'Building the street')
     await LP.frame()
     const canvas = U.$('#gl')
@@ -198,6 +198,7 @@ const Game = {
     Bullets.render()
     const h = this.renderer.getDrawingBufferSize(this._v2 || (this._v2 = new T.Vector2())).y
     FX.render(h / (2 * Math.tan(this.cam.fov * Math.PI / 360)))
+    Tactics.scenery(this.run)
     this.renderer.render(this.scene, this.cam)
     UI.draw(this, dt)
   },
@@ -210,11 +211,11 @@ const Game = {
     const avg = this.fpsAcc / this.fpsN
     this.fpsAcc = 0; this.fpsN = 0
     let s = this.dynScale
-    // Auto quality: still slow at the lowest resolution → one quality step down.
-    if (Save.d.quality < 0 && this.dynScale <= 0.56 && avg > 1 / 44 && this.quality > 0) {
-      if (++this.slowSecs >= 4) { this.slowSecs = 0; this.applyQuality(this.quality - 1); return }
+    // Changing shadow shaders can stall WebGL. Queue that change for a break.
+    if (Save.d.quality < 0 && (this.dynScale <= 0.56 || avg > 1/35) && avg > 1 / 44 && this.quality > 0) {
+      if (++this.slowSecs >= 2)this.lowerAtBreak=true
     } else this.slowSecs = 0
-    if (avg > 1 / 47) { s = Math.max(0.55, s * 0.88); this.fpsGood = 0 }
+    if (avg > 1 / 47) { s = Math.max(0.55, s * (avg>1/35 ? .72 : .88)); this.fpsGood = 0 }
     else if (avg < 1 / 57) { if (++this.fpsGood >= 3 && s < 1) { s = Math.min(1, s * 1.06); this.fpsGood = 0 } }
     else this.fpsGood = 0
     if (s !== this.dynScale) { this.dynScale = s; this.renderer.setPixelRatio(this.basePR * s); UI.resize(window.innerWidth, window.innerHeight) }
@@ -253,6 +254,7 @@ const Game = {
   // ---------------- states ----------------
   toMenu(first) {
     this.state = 'menu'
+    this.applyPendingQuality()
     Districts.select((Save.d.level-1)%Campaign.sites.length)
     Portal.gameplay(false)
     Ents.clearAll(); Bullets.clear(); FX.reset(); World.clearDecals()
@@ -331,19 +333,22 @@ const Game = {
     UI.showResults(r)
   },
 
-  start(n, raid=false) {
+  start(n, raid=false, endless=false) {
+    this.applyPendingQuality()
     Sound.unlock()
     n = n || Save.d.level
     Ents.clearAll(); Bullets.clear(); FX.reset(); World.clearDecals()
     const day = this.raidDay()
-    this.L = raid ? this.raidLevel(day) : this.makeLevel(n)
-    Districts.select(raid ? day%Campaign.sites.length : this.L.site)
+    this.L = raid && !endless ? this.raidLevel(day) : this.makeLevel(n)
+    if(!endless)Districts.select(raid ? day%Campaign.sites.length : this.L.site)
     this.t = 0; this.ev = 0; this.pending.length = 0; this.phase = 'waves'; this.slow = 1
     this.squadX = 0; this.groanT = 2
     this.run = { n, raid, day, boosts:0, charge: 35, boost: 0, beat: 0, alert: 0, coins: 0, kills: 0, wpn: Save.d.weaponLv, rateMul: ECON.rateMul(Save.d.rateLv), dmgMul: ECON.dmgMul(Save.d.dmgLv), revived: false, won: false, doubled: false, bossKilled: false, crates: 0, combo: 0, comboT: 0, bestCombo: 0, lost: 0, startN: 0 }
     if (raid) Object.assign(this.run,{wpn:2, rateMul:1.2, dmgMul:1.3})
-    this.rebuildSquad(raid ? 2 : Save.d.squad, raid ? 0 : Math.min(MAX_SQUAD-Save.d.squad,7+this.bonusRecruit), 'aim')
+    if(endless)Survival.init(this.run,this.L)
+    this.rebuildSquad(raid ? (endless?4:2) : Save.d.squad, raid ? 0 : Math.min(MAX_SQUAD-Save.d.squad,7+this.bonusRecruit), 'aim')
     if (!raid) {
+      Tactics.setup(this.run)
       Campaign.apply(this.run)
       this.applyArmor()
       this.run.remaining=this.L.total
@@ -361,7 +366,8 @@ const Game = {
     this.state = 'play'
     this.resize()
     UI.showHud(this.L)
-    if(raid) UI.banner('45 SECOND RAID', '#ffffff', 1.3)
+    if(endless)UI.banner('SURVIVAL','#ffd69b',1.2)
+    else if(raid) UI.banner('45 SECOND RAID', '#ffffff', 1.3)
     else if(n>1) UI.banner(Campaign.site(n).name.toUpperCase(),Campaign.site(n).accent,1.35)
     Sound.setMusic('play')
     Portal.gameplay(true)
@@ -391,6 +397,7 @@ const Game = {
     Portal.gameplay(true)
   },
   quit() {
+    if(this.run?.endless && this.state==='paused'){Survival.finish();return}
     // Coins from kills are kept when leaving a level early.
     if (this.run && !this.run.raid && !this.run.won) { Save.d.coins += this.run.coins; Save.d.kills += this.run.kills; Save.write() }
     this.levelEnded(); this.toMenu()
@@ -424,7 +431,8 @@ const Game = {
     const alive = this._alive || (this._alive = [])
     alive.length = 0
     for (const s of this.squad) if (s.alive) alive.push(s)
-    const n = alive.length, per = n >= 10 ? 4 : 3
+    const n = alive.length, shape=this.run?.raid?0:Save.d.formation
+    const per=Tactics.columns(n,shape)
     this.squadHalf = (Math.min(n, per) - 1) / 2 * 1.1 + 0.5
     for (let i = 0; i < n; i++) {
       const row = Math.floor(i / per), inRow = Math.min(per, n - row * per), col = i - row * per
@@ -450,6 +458,7 @@ const Game = {
   },
   damageSoldier(s, d) {
     if (!s.alive) return
+    if(this.run && !this.run.raid)this.run.hitsTaken+=d
     s.hp -= d; s.hurtT = 0.3
     Sound.hurt()
     FX.shake = Math.max(FX.shake, 0.2)
@@ -570,6 +579,7 @@ const Game = {
     if (this.state !== 'play') return
     const L = this.L, run = this.run
     this.t += h
+    if(run.endless)Survival.advance(run,L)
     if (run.raid && this.t >= L.dur) { this.finishRaid(true); return }
     World.update(h, this.clock)
 
@@ -592,6 +602,11 @@ const Game = {
       const zb = Ents.spawnZombie(e.type, e.x, e.z ?? (-36 - Math.random() * 5), L.hpMul)
       if (!zb) break
       zb.speed = run.raid ? ZTYPES[e.type].speed*1.12 : zb.speed*L.spdMul
+      if(run.endless){
+        zb.speed*=L.spdMul
+        if(e.special)Encounters.prepare(zb,L.site)
+        zb.dmg*=.72+Math.min(1.6,run.waves*.085)
+      }
       if (!run.raid) {
         zb.dmg *= Math.min(1,.33+L.n*.05)
         zb.coin = Math.random()<.17 ? 1 : 0
@@ -635,6 +650,8 @@ const Game = {
       if (W.recoil >= 1) FX.shake = Math.max(FX.shake, .11*W.recoil)
     }
 
+    if(!run.raid)Tactics.update(run,L)
+    if(this.state!=='play')return
     this.updateZombies(h)
     if (this.state !== "play") return
     // A gun barrel can extend past a flanking attacker. Clear that blind spot
@@ -664,6 +681,8 @@ const Game = {
       run.remaining=Ents.live.length+this.pending.length
       if(!run.remaining){
         // Let the final death play out. The warning and pause use simulation time.
+        run.ground.length=0
+        if(run.options)Tactics.choose(0)
         this.phase='inbound'
         for(const r of Ents.rocks.slice())Ents.removeRock(r)
         run.alert=0
@@ -675,6 +694,7 @@ const Game = {
     }else if(this.phase==='inbound' && this.t>=run.alertEnd)this.startBoss()
     if (Ents.boss) this.updateBoss(h)
     this.updateRocks(h)
+    if(this.state!=='play')return
     FX.update(h)
     this.tutorial(h)
     if (run.comboT > 0) { run.comboT -= h; if (run.comboT <= 0) { run.combo = 0; UI.combo(0) } }
@@ -701,7 +721,7 @@ const Game = {
       if(zb.rushAt && this.t>=zb.rushAt && zb.state==='walk'){
         const type=ZTYPES[zb.rushType]
         zb.type=zb.rushType;zb.rushAt=0;zb.limp=false
-        zb.speed=type.speed*this.L.spdMul
+        zb.speed=type.speed*this.L.spdMul*(zb.pack?1.32:1)
         zb.steer=type.steer
       }
       Ents.impulseStep(zb,h)
@@ -794,6 +814,7 @@ const Game = {
 
   hitZombie(zb, dmg, knock, w) {
     if (!zb.alive) return
+    if(zb.variant>=0 || zb.pack)knock*=.16
     if(zb.armor){knock=0;dmg*=.7;FX.spark(zb.x,1.7,zb.z,0xffbd3a)}
     zb.hp -= dmg; zb.flash = 0.11
     if (zb.state !== 'attack') zb.pushZ=Math.max(-8,zb.pushZ-knock*(zb.type===2?1.5:5))
@@ -816,6 +837,7 @@ const Game = {
     if (noCoin) return
     const run = this.run
     if (!run.boost) run.charge = Math.min(100, run.charge + 5)
+    if(run.endless && zb.variant>=0)run.elites++
     run.kills++; run.coins += zb.coin
     run.combo++; run.comboT = 1.6
     if (run.combo > run.bestCombo) run.bestCombo = run.combo
@@ -937,10 +959,14 @@ const Game = {
     this.phase = 'boss'
     const L = this.L
     // A bigger squad meets a tougher boss, so the fight always lasts.
-    const hp = Math.round(L.bossHp * (0.55 + 0.1 * this.aliveCount()))
+    const rifle=WEAPONS[this.run.wpn]
+    const dps=this.aliveCount()*rifle.dmg*this.run.dmgMul*this.run.rateMul/ rifle.rate
+    const hp=Math.round(Math.max(L.bossHp*(.62+.11*this.aliveCount()),dps*(L.n===1?8:10)))
     const b = Ents.makeBoss(-36, hp, L.bossName, L.n)
     b.x = this.squadX * 0.5; b.throwT = 1.35
+    Tactics.boss(b)
     b.strafe=b.x>0?-1:1
+    UI.hint('Line up shots with the gold armor target',false,2.8)
     UI.bossBar(true, 1, L.bossName)
     // Crates still far down the street would shield the boss: they burst open with their reward.
     for (const c of Ents.crates.slice()) if (c.z < -18) this.openCrate(c)
@@ -960,7 +986,16 @@ const Game = {
     }
     Encounters.follow(b,h)
     b.yaw = U.damp(b.yaw, Math.atan2(this.squadX - b.x, SQUAD_Z - b.z) * 0.8, 3, h)
+    if(b.stage===1 && b.hp<=b.max*.72){
+      b.stage=2
+      b.plateSide*=-1
+      b.plate=b.plateMax
+      b.throwT=Math.min(b.throwT,.8)
+      b.strafe*=-1
+      Sound.rack()
+    }
     if (!b.enraged && b.hp <= b.max*.45) {
+      b.stage=3
       b.enraged = true
       b.throwT = Math.min(b.throwT,.45)
       UI.banner('FRENZY', '#ff643c', .65)
@@ -980,7 +1015,7 @@ const Game = {
         }
       }
       else { b.state = 'smash'; b.actT = 0; b.hitDone = false }
-      const strafing=L.site===4 && b.z<BOSS_STOP-4
+      const strafing=(L.site===4 || b.stage===2) && b.z<BOSS_STOP-4
       if(Math.abs(b.x)>=3.1)b.strafe=-Math.sign(b.x)
       const vx=strafing ? b.strafe*(b.enraged?2.9:1.85) : U.clamp(this.squadX-b.x,-1,1)*.5
       b.x=U.clamp(b.x+vx*h,-3.5,3.5)
@@ -993,7 +1028,7 @@ const Game = {
         Encounters.volley(b,Ents.bossHand(this._hv || (this._hv = new T.Vector3())))
         if (!(Save.d.tut & 8)) { Save.d.tut |= 8; UI.hint('Move out of the red circles!', false, 3) }
       }
-      if (b.actT >= Chars.clipLen('throw')) { b.state = 'walk'; b.throwT = L.throwGap * (b.enraged ? .62 : 1) * U.rand(0.85, 1.15) }
+      if (b.actT >= Chars.clipLen('throw')) { b.state = 'walk'; b.throwT = L.throwGap * (b.enraged ? .44 : .65) * U.rand(0.85, 1.15) }
     } else if (b.state === 'smash') {
       // At the line: heavy claw swipes.
       b.actT += h * [1.15,.90,1.05,.95,1.45][L.site]
@@ -1014,6 +1049,7 @@ const Game = {
   hitBoss(dmg, w, x, y, z) {
     const b = Ents.boss
     if (!b || !b.alive || b.dying > 0) return
+    dmg=Tactics.bossDamage(b,dmg,x)
     b.hp -= dmg; b.flash = 0.08
     b.acc = (b.acc || 0) + dmg
     if (this.clock - (b.numT || 0) > 0.25) { UI.dmgNum(b.acc, b.x + U.rand(-1.5, 1.5), 6 + U.rand(0, 1.2), b.z, true); b.acc = 0; b.numT = this.clock }
@@ -1083,7 +1119,7 @@ const Game = {
   starsFor(run) {
     const alive = this.squad.filter(s => s.alive)
     const hp = alive.reduce((a, s) => a + s.hp / s.max, 0) / Math.max(1, alive.length)
-    if (!run.lost && hp >= 0.6) return 3
+    if (!run.lost && hp >= 0.6 && (run.n===1 || run.plates || run.evades>=2)) return 3
     if (alive.length >= Math.ceil(run.startN / 2)) return 2
     return 1
   },
@@ -1112,10 +1148,11 @@ const Game = {
     this.state = 'results'
     Portal.gameplay(false)
     Sound.setMusic('menu')
-    setTimeout(() => UI.showResults(run), 1400)
+    setTimeout(() => {if(this.state==='results' && this.run===run)UI.showResults(run)}, 1400)
   },
   lose() {
     if (this.state !== 'play') return
+    if(this.run.endless){Survival.finish();return}
     if (this.run.raid) { this.finishRaid(false); return }
     this.state = 'dead'
     this.slow = 1
@@ -1144,6 +1181,7 @@ const Game = {
     const ok = await Portal.rewarded()
     if (!ok || this.state !== 'dead') { UI.toast('Ad not available right now'); UI.showDead(); return }
     this.run.revived = true
+    this.run.ground.length=0;this.run.nextHazard=this.t+6
     this.rebuildSquad(Save.d.squad, Math.max(0,this.run.startN-Save.d.squad), 'aim')
     this.applyArmor()
     for (const s of this.squad) { s.hp = s.max }
@@ -1234,9 +1272,15 @@ const Game = {
     return (d.squad < 6 && d.coins >= ECON.recruit[d.squad]) || (d.dmgLv < ECON.DMG_MAX && d.coins >= ECON.dmgCost(d.dmgLv)) ||
       (d.rateLv < ECON.RATE_MAX && d.coins >= ECON.rateCost(d.rateLv)) || (d.weaponLv < LAST_WEAPON && d.coins >= ECON.weaponCost[d.weaponLv + 1])
   },
+  applyPendingQuality(){
+    if(this.lowerAtBreak && Save.d.quality<0 && this.quality>0)this.applyQuality(this.quality-1)
+    this.lowerAtBreak=false
+    this.slowSecs=0
+  },
   setQuality(q) {
+    this.lowerAtBreak=false
     Save.d.quality = q; Save.write()
-    this.applyQuality(q < 0 ? 1 : q)
+    this.applyQuality(q < 0 ? (Input.touchUI?0:1) : q)
   },
   applyQuality(q) {
     this.quality = q

@@ -21,10 +21,10 @@ const Encounters = {
     z.scale=spec.scale
     z.sx=spec.width
     z.r=.41*z.scale
-    z.hp=z.max=2.5*Game.L.hpMul*spec.hp
+    z.hp=z.max=4.8*Game.L.hpMul*spec.hp
     z.look.c0=rgb(spec.color)
     z.limp=false
-    z.speed*=site===1 ? .86 : 1.22
+    z.speed*=site===1 ? 1.48 : 1.65
     z.dmg*=1.45
     z.specialUsed=false
     z.wind=0
@@ -45,9 +45,14 @@ const Encounters = {
       z.dash=Math.max(0,z.dash-h)
       if(!z.dash){z.speed=z.cruise;z.type=0}
     }
-    if(!z.specialUsed && z.z>[-9,-3,-14,-4,-12][i]){
+    if(!z.specialUsed && z.z>[-14,-15,-19,-13,-17][i]){
       z.specialUsed=true
-      if(i===1)return false
+      if(i===1){
+        // Breakers lead a short shield charge before the wide swing.
+        z.speed=Math.max(z.speed,3.5)
+        z.steer=2.35
+        return false
+      }
       z.wind=[.42,0,.64,.85,.29][i]
       z.castTime=0
       z.aimX=Game.squadX
@@ -68,7 +73,7 @@ const Encounters = {
         Sound.whoosh()
       }else{
         z.cruise=z.speed
-        z.dash=i===4?1.55:.97
+        z.dash=i===4?2.1:1.7
         z.speed=i===4?5.5:5
         z.type=3
         z.steer=3.2

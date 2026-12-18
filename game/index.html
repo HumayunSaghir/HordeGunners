@@ -23,7 +23,7 @@
 <script>
   // Loading progress: scripts report as they arrive, then the game reports its build steps.
   var LP = {
-    n: 0, total: 19,
+    n: 0, total: 21,
     set: function (f, m) { var e = document.getElementById('lf'); if (e) e.style.width = Math.round(f * 100) + '%'; if (m) { var t = document.getElementById('lm'); if (t) t.textContent = m } },
     tick: function () { this.n++; this.set(0.05 + 0.6 * this.n / this.total) },
     frame: function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0) }) }) },
@@ -50,6 +50,7 @@
     <div id="wtag"><canvas id="wIcon" width="128" height="56"></canvas><div><b id="wName">AR-01</b><small id="sqCount">1 gunner</small></div></div>
     <div id="hint" hidden><div class="hand" id="hintHand"></div><span id="hintText"></span></div>
     <button id="surge"><b>OVERDRIVE</b><small></small></button>
+    <div id="fieldPick" hidden><button></button><button></button></div>
     <div id="banner"></div>
     <div id="combo"><b id="comboN">0</b><small>KILL STREAK</small></div>
   </div>
@@ -57,6 +58,7 @@
 
   <div id="menu" class="screen" hidden>
     <div class="mtop"><div class="coinbox"><i class="coin"></i><span id="mCoins">0</span></div></div>
+    <button id="bSurvival" class="btn sec">Survival <span>∞</span></button>
     <div class="kicker">HIGHWATER</div><div class="logo"><span class="l1">HORDE</span><span class="l2">GUNNERS</span></div>
     <div class="mmid">
       <div class="mlevel">SECTOR <b id="mLevel">1</b></div>
@@ -82,13 +84,44 @@
         <h2 id="tourLabel"></h2><button id="tourNext" aria-label="Next tour">›</button></div>
       <div id="stops"></div>
       <div id="tourPrize"></div>
-      <small>Earn three stars by keeping everyone alive with at least 60% average health.</small>
+      <small>Three stars · No losses and 60% average health. From sector 2, also break armor or dodge two hazards.</small>
       <div class="intel" id="perks"></div>
       <div class="intel" id="contract"></div>
       <button class="btn sec" id="routeBack">Back</button>
     </div>
   </div>
 
+  <div id="survival" class="screen dim" hidden>
+    <div class="panel">
+      <h2>Endless survival</h2>
+      <small>Four riflemen. Same starting kit for everyone. Clear waves for healing and fight until the last gunner falls.</small>
+      <div id="weekly" class="intel"></div>
+      <div id="lobbyBoard" class="board"></div>
+      <button id="callSign" class="btn sec"></button>
+      <div class="pfoot"><button id="backSurvival" class="btn sec">Back</button><button id="startSurvival" class="btn primary">Survive</button></div>
+    </div>
+  </div>
+  <div id="standings" class="screen dim" hidden>
+    <div class="panel">
+      <h2 id="survivalScore"></h2><div id="survivalStats"></div>
+      <div id="survivalPrize" class="intel"></div>
+      <div id="endBoard" class="board"></div>
+      <div class="pfoot"><button id="leaveSurvival" class="btn sec">Menu</button><button id="againSurvival" class="btn primary">Again</button></div>
+    </div>
+  </div>
+  <div id="gear" class="screen dim" hidden>
+    <div class="panel">
+      <h2>Loadout</h2>
+      <small>Tap to cycle attachments and formations for campaign runs.</small>
+      <canvas id="kitPreview" width="720" height="176" aria-label="Starting rifle and squad formation"></canvas>
+      <button id="kit" class="btn sec"></button>
+      <small id="kitInfo"></small>
+      <button id="formation" class="btn sec"></button>
+      <button id="uniform" class="btn sec"></button>
+      <small id="uniformInfo"></small>
+      <button id="closeGear" class="btn primary">Done</button>
+    </div>
+  </div>
   <div id="raid" class="screen dim" hidden>
     <div class="panel">
       <h2>DAILY RAID</h2>
@@ -126,6 +159,7 @@
           <div class="ubtns"><button class="btn buy" id="buyWpn"><i class="coin"></i><span>120</span></button></div>
         </div>
       </div>
+      <button class="btn sec" id="openGear">Loadout · Customize</button>
       <div class="pfoot"><button class="btn sec" id="gBack">Back</button><button class="btn primary" id="gPlay">PLAY</button></div>
     </div>
   </div>
@@ -233,6 +267,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script defer src="js/portal.js" onload="LP.tick()"></script>
 <script defer src="js/campaign.js" onload="LP.tick()"></script>
 <script defer src="js/encounters.js" onload="LP.tick()"></script>
+<script defer src="js/tactics.js" onload="LP.tick()"></script>
+<script defer src="js/survival.js" onload="LP.tick()"></script>
 <script defer src="js/game.js" onload="LP.tick()"></script>
 </body>
 </html>

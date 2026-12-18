@@ -81,7 +81,7 @@ const Ents = {
     if(slot && !slot.alive && !slot.dying)zb=slot
     else for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
     if (!zb) return null
-    zb.variant=-1;zb.wind=zb.dash=0;zb.armor=false
+    zb.pack=false;zb.variant=-1;zb.wind=zb.dash=0;zb.armor=false
     zb.rushAt=0; zb.pushX=zb.pushZ=0; zb.clip=null; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
     zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx * U.rand(.93,1.06)
@@ -160,8 +160,9 @@ const Ents = {
 
   // ---------- squad ----------
   makeSoldier(slot, temp) {
-    const team = 0xb6ff78
-    const look = {c0:rgb(0x147cdd),c1:rgb(0x0b62ce),c2:[...rgb(SKIN[slot%SKIN.length]),3],c3:rgb(0x4f593c),seed:slot*3.1}
+    const palette=Tactics.uniforms[Save.d.uniform]||Tactics.uniforms[0]
+    const team=Save.d.uniform?palette[1]:0xb6ff78
+    const look = {c0:rgb(palette[1]),c1:rgb(palette[2]),c2:[...rgb(SKIN[slot%SKIN.length]),3],c3:rgb(0x4f593c),seed:slot*3.1}
     return {
       slot, temp: !!temp, color: team, look, hp: 100, max: 100, alive: true, x: 0, z: 0, ox: 0, oz: 0,
       fireT: Math.random() * 0.3, recoil: 0, mdx: 0.22, mdy: 1.62, mdz: -1.1, dieT: 0, hurtT: 0, shootT: 9, animT: Math.random() * 2, mx: 0, my: 1.6, mz: -1, pose: 'aim',

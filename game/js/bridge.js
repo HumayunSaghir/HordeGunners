@@ -113,14 +113,18 @@ const Infected = {
     for(const group of this.list)group.begin()
     const fr=ents.fr
     let rearCount=0
-    const cutoff=Input.touchUI||ents.q===0?-15:-19
+    const lean=ents.q===0 || Game.dynScale<.8
+    const cutoff=lean ? -9 : Input.touchUI ? -14 : -19
     for(const list of [ents.live,ents.dying]) for(const z of list){
+      // At low detail retire distant corpses after the fall. Every living
+      // target remains visible and all hit detection stays in the simulation.
+      if(lean && z.dying>1.1 && z.z<cutoff)continue
       const name=z.type===2||z.model===3?'warden':z.model===2?'revenant':'walker'
-      const near=z.model===4||(z.type===2 && (z.scale>3||z.z>-12))||(!z.guard&&z.z>-8&&ents.q>0)
+      const near=z.model===4||(z.type===2 && (z.scale>3||(!lean && z.z>-12)))||(!z.guard&&z.z>(lean?-5:-8)&&(ents.q>0 || Save.d.quality<0))
       const attacking=z.state==='attack'
       const clip=z.dying?'death':z.wind>0?(z.variant===2||z.variant===3?'throw':'zidle'):z.guard?'zidle':attacking?'zscratch':z.limp?'limp':ZTYPES[z.type].anim
       const t=z.dying || (z.wind>0 ? z.castTime : attacking?z.atkT:z.animT)
-      if(z.variant<0 && z.type===0 && !z.dying && !attacking && !z.guard && z.z<cutoff && !z.flash){
+      if(z.variant<0 && (z.type===0 || (lean && z.z<-21 && z.type!==2)) && !z.dying && !attacking && !z.guard && z.z<cutoff && (!z.flash || lean)){
         const d=this.dummy
         d.scale.setScalar(z.scale/1.27)
         d.position.set(z.x,.91*z.scale,z.z)

@@ -257,7 +257,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
  #rLines{grid-row:2/5}
  #rTitle{grid-column:1}
  #rStars{grid-column:2;grid-row:1}
- #rMenu{grid-row:5;grid-column:1/-1}
+ #rMenu{grid-row:5;grid-column:1}
+ #rNext{grid-row:5;grid-column:2}
  #settings .panel{display:grid;grid-template-columns:1fr 1fr;width:min(94vw,680px)}
  #settings .srow.col,#sBack{grid-column:1/-1}
  .srow input[type=range]{min-width:60px;width:60%}
@@ -314,4 +315,44 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
  #route .panel {width:min(95vw,760px);display:grid;grid-template-columns:1.2fr 1fr;align-items:center}
  #stops {grid-area:1/1/7/2}
  #route .tourBar {grid-column:2}
+}
+#fieldPick {position:absolute;top:calc(58px + var(--sat));left:50%;transform:translateX(-50%);width:min(94vw,480px);display:flex;gap:6px;pointer-events:auto}
+#fieldPick:after {content:"";position:absolute;inset:100% 0 auto;height:3px;background:#ffc05c;transform-origin:left;transform:scaleX(var(--left,1))}
+#fieldPick button {flex:1;font:700 clamp(12px,2vmin,15px) var(--font);padding:7px 4px;color:#f4fafc;background:#0b1d28f5;border:1px solid #68deff;cursor:pointer}
+#fieldPick small {display:block;font:500 11px var(--font);margin-top:2px}
+#fieldPick button:last-child {border-color:#ffa453}
+#fieldPick button:hover {background:#28465a}
+#fieldPick:not([hidden])~#banner {display:none}
+#menu #bSurvival {position:absolute;right:4vw;top:calc(5vh + 54px);min-height:46px;border-left:3px solid #ff7e40;gap:7px;font-size:14px;background:#0c1b26ed;padding:6px 12px}
+#bSurvival span {font:bold 24px Arial;color:#ff9355}
+.board {display:grid;gap:4px;font-size:14px;text-align:left}
+.board b {font:700 12px Consolas,monospace;letter-spacing:.1em;color:#87dfff;margin:5px 0}
+.board div {display:flex;justify-content:space-between;gap:6px;background:#09151f;padding:7px 10px}
+.board strong {color:#ffbe77}
+#openGear {font-size:14px;color:#9ae4ff;min-height:48px}
+#gear small,#survival small {font-size:14px;line-height:1.4;color:#cbdee8}
+@media(max-height:490px) and (orientation:landscape){
+ #gear .panel,#survival .panel,#standings .panel {width:min(95vw,720px);display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ .board {grid-column:2;grid-row:1/5}
+ #gear .btn,#survival .btn,#standings .btn {font-size:14px;min-height:44px}
+ #gear #closeGear {grid-column:1/-1}
+ #hangar #openGear {position:relative}
+}
+@media(max-width:440px){#menu #bSurvival {font-size:11px;top:calc(5vh + 50px);padding:4px 9px}}
+#kitPreview {width:100%;height:auto;display:block}
+@media(max-height:490px) and (orientation:landscape) {
+ #gear #kitPreview {grid-area:2/1/4/2}
+ #gear #kit {grid-area:2/2}
+ #gear #kitInfo {grid-area:3/2}
+}
+@media(max-height:680px) and (orientation:portrait){
+ #results .panel {padding:10px;gap:6px}
+ #results .panel h2 {margin:0;font-size:17px}
+ #results .stars {margin:0}
+ #results .stars i {width:30px;height:30px;margin:0}
+ #rLines {gap:3px;font-size:12px}
+ #rLines div {padding:3px 6px}
+ #rIntel,#rIntel small {font-size:11px;line-height:1.22}
+ #results .btn {min-height:46px;padding:5px}
+ #results .rtotal {font-size:22px}
 }

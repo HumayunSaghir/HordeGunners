@@ -49,6 +49,8 @@ const SAVE_DEFAULTS = {
   quality: -1,       // -1 = automatic, 0 low, 1 medium, 2 high
   tut: 0,            // tutorial steps already shown (bit flags)
   plays: 0,
+  scores:[],week:0,weekProgress:0,callSign:0,
+  kit:0, formation:0, uniform:0, colors:0,
   tours: '',
   stars: '',         // best stars per level, one digit (0-3) per level
   day: 0,            // last day (days since 1970) the daily reward was claimed
@@ -58,19 +60,26 @@ const SAVE_DEFAULTS = {
   jobDay: 0, jobCount: 0, bestCombo: 0, raidDay: 0, raidBest: 0, raidClaimed: false,
 }
 const SAVE_LIMITS = {
+  week:[0,1e6],weekProgress:[0,1e9],callSign:[0,3],
+  kit:[0,2],formation:[0,2],uniform:[0,4],colors:[0,31],
   jobDay:[0,1e7], jobCount:[0,1000], raidDay:[0,1e7], raidBest:[0,1e9],
   level: [1, 9999], best: [1, 9999], coins: [0, 1e12], squad: [1, 6], dmgLv: [0, 60], rateLv: [0, 40],
   weaponLv: [0, 19], streak: [0, 7], crates: [0, 1e12], bosses: [0, 1e12], aKill: [0, 99], aCrate: [0, 99], aBoss: [0, 99], aLevel: [0, 99], bestCombo: [0, 1e6], day: [0, 1e7], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
 }
 
 const Save = {
-  d: Object.assign({}, SAVE_DEFAULTS),
+  d: Object.assign({}, SAVE_DEFAULTS,{scores:[]}),
   // Copies the known fields of obj into the save, ignoring anything malformed.
   adopt(obj) {
     if (!obj || typeof obj !== 'object') return
     for (const k in SAVE_DEFAULTS) {
       if (!(k in obj)) continue
       const def = SAVE_DEFAULTS[k], v = obj[k]
+      if(k==='scores'){
+        if(Array.isArray(v))this.d.scores=v.slice(0,5).filter(a=>a && Number.isSafeInteger(a.points) &&
+          a.points>0 && a.points<1e12 && Number.isInteger(a.name) && a.name>=0 && a.name<4)
+        continue
+      }
       if (typeof def === 'boolean') { if (typeof v === 'boolean') this.d[k] = v; continue }
       if (typeof def === 'string') { if (typeof v === 'string' && v.length < 20000 && /^[0-3]*$/.test(v)) this.d[k] = v; continue }
       if (typeof def === 'number') {
@@ -81,6 +90,7 @@ const Save = {
         if (k !== 'music' && k !== 'sfx') this.d[k] = Math.floor(this.d[k])
       }
     }
+    if(!(this.d.colors & (1<<this.d.uniform)))this.d.uniform=0
     if (this.d.best < this.d.level) this.d.best = this.d.level
   },
   load() {
@@ -93,5 +103,5 @@ const Save = {
     Store.set(SAVE_KEY, j)
     if (typeof Portal !== 'undefined') Portal.persist(j)
   },
-  reset() { this.d = Object.assign({}, SAVE_DEFAULTS); this.write() },
+  reset() { this.d = Object.assign({}, SAVE_DEFAULTS,{scores:[]}); this.write() },
 }
