@@ -13,7 +13,7 @@ const Chars = {
     this.nb = A.bones.length; this.fps = A.fps; this.clips = A.clips; this.bones = A.bones
     const half = new Uint16Array(b64buf(A.anim))
     const tex = new T.DataTexture(half, this.nb * 3, A.totalFrames, T.RGBAFormat, T.HalfFloatType)
-    tex.minFilter = tex.magFilter = T.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
+    tex.minFilter = tex.magFilter = T.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true
     this.boneTex = tex; this.uBones.value = tex
     // CPU copy for attachments (guns in hands, rocks from the boss's hand).
     const f = this.anim = new Float32Array(half.length)
@@ -82,7 +82,7 @@ const Chars = {
         attribute float aPart; attribute vec3 iC0; attribute vec3 iC1; attribute vec4 iC2; attribute vec4 iC3; attribute vec4 iFx;
         varying float vPart; varying vec3 vBind; varying vec3 vC0; varying vec3 vC1; varying vec4 vC2; varying vec4 vC3; varying vec4 vFx;`)
         .replace('#include <beginnormal_vertex>', `
-        mat4 SK = skinAt(int(iAnim.x)) * (1.0 - iAnim.z) + skinAt(int(iAnim.y)) * iAnim.z;
+        mat4 SK = pose();
         vec3 objectNormal = normalize(mat3(SK) * normal);
         vPart = aPart; vBind = position; vC0 = iC0; vC1 = iC1; vC2 = iC2; vC3 = iC3; vFx = iFx;`)
         .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz; transformed.z -= iC3.a * smoothstep(.88,1.78,position.y)*.42;')
@@ -107,7 +107,7 @@ const Chars = {
     m.onBeforeCompile = sh => {
       sh.uniforms.uBones = uBones
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SKIN_VERT)
-        .replace('#include <begin_vertex>', `mat4 SK = skinAt(int(iAnim.x)) * (1.0 - iAnim.z) + skinAt(int(iAnim.y)) * iAnim.z;
+        .replace('#include <begin_vertex>', `mat4 SK = pose();
         vec3 transformed = (SK * vec4(position, 1.0)).xyz;`)
     }
     return m
@@ -118,17 +118,28 @@ const Chars = {
 const SKIN_VERT = `
   uniform highp sampler2D uBones;
   attribute vec4 aBone; attribute vec4 aW; attribute vec3 iAnim;
-  mat4 boneAt(int fr, float b) {
-    int x = int(b + 0.5) * 3;
-    vec4 r0 = texelFetch(uBones, ivec2(x, fr), 0), r1 = texelFetch(uBones, ivec2(x + 1, fr), 0), r2 = texelFetch(uBones, ivec2(x + 2, fr), 0);
+  mat4 boneAt(float fr, float b) {
+    vec2 stepUV = 1. / vec2(textureSize(uBones, 0));
+    vec2 uv = vec2(b * 3. + .5, fr + .5) * stepUV;
+    vec4 r0 = textureLod(uBones, uv, 0.);
+    vec4 r1 = textureLod(uBones, uv+vec2(stepUV.x,0.), 0.);
+    vec4 r2 = textureLod(uBones, uv+vec2(2.*stepUV.x,0.), 0.);
     return mat4(r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0);
   }
-  mat4 skinAt(int fr) {
+  mat4 skinAt(float fr) {
     mat4 m = boneAt(fr, aBone.x) * aW.x;
     if (aW.y > 0.0) m += boneAt(fr, aBone.y) * aW.y;
     if (aW.z > 0.0) m += boneAt(fr, aBone.z) * aW.z;
     if (aW.w > 0.0) m += boneAt(fr, aBone.w) * aW.w;
     return m;
+  }
+  mat4 pose() {
+    // Half-float filtering blends adjacent frames in one lookup per row.
+    // Clip transitions and loop wraps still need two independent samples.
+    mat4 result=mat4(1.);
+    if (abs(iAnim.y-iAnim.x)<=1.) result=skinAt(mix(iAnim.x,iAnim.y,iAnim.z));
+    else result=skinAt(iAnim.x)*(1.-iAnim.z)+skinAt(iAnim.y)*iAnim.z;
+    return result;
   }`
 
 // Body painting. Parts: 0 head, 1 hand, 2 forearm, 3 torso/upper arm, 4 hips, 5 legs, 6 feet, 7 eyes, 8 hair, 9 gear, 10 gear dark.
@@ -201,7 +212,23 @@ const PAINT_FRAG = `
         c *= .72+.28*smoothstep(.0,.25,abs(sin(p.y*93.+p.x*6.)));
       }
     } else {
-      c *= 0.92 + 0.08 * vnoise(p * 40.0);
+      if (part == 9 || part == 10 || part == 13) {
+        // Ballistic shell, webbing and two reflective identification tabs.
+        float ax = abs(p.x);
+        if (p.y > 1.61) {
+          c = mix(c,vC0,.34);
+          if (p.y < 1.716) c *= .32;
+          if (ax < .028 && p.z < -.025 && p.y > 1.72) c = vC0 * 1.55;
+        } else if (p.z < -.135) {
+          c *= .68 + .32*smoothstep(.04,.23,fract(p.y*13.));
+          if (abs(ax-.085)<.019) c *= .32;
+          if (p.y>1.32 && p.y<1.373 && ax<.078 && ax>.012) {
+            c = vec3(.45,.77,.85);
+            emi += vec3(.12,.22,.29);
+          }
+        }
+      }
+      c *= 0.87 + 0.19 * vnoise(p * 40.0);
     }
     // Burning: charring plus flickering embers.
     if (vFx.x > 0.0) {
@@ -258,8 +285,15 @@ class Crowd {
     const m = this.mesh
     m.count = this.n
     if (!this.n) return
-    m.instanceMatrix.needsUpdate = true
-    for (const k in this.a) this.a[k].needsUpdate = true
+    this.upload(m.instanceMatrix)
+    for (const k in this.a) this.upload(this.a[k])
+  }
+  upload(a) {
+    if (this.n < this.cap*.65 && a.addUpdateRange) {
+      a.clearUpdateRanges()
+      a.addUpdateRange(0,this.n*a.itemSize)
+    }
+    a.needsUpdate = true
   }
 }
 

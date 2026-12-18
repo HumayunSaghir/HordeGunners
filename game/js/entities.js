@@ -44,7 +44,7 @@ const Ents = {
     }
     // Ring under each gunner: easy to find your own squad in a crowd.
     const rg = new T.RingGeometry(0.56, 0.62, 28); rg.rotateX(-Math.PI / 2)
-    this.rings = new T.InstancedMesh(rg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, depthWrite: false, fog: false, toneMapped:false }), 13)
+    this.rings = new T.InstancedMesh(rg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.68, depthWrite: false, fog: false, toneMapped:false }), 13)
     this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.rings.count = 0
     for (let i = 0; i < 13; i++) this.rings.setColorAt(i, new T.Color(1, 1, 1))
     scene.add(this.rings)
@@ -161,8 +161,8 @@ const Ents = {
   // ---------- squad ----------
   makeSoldier(slot, temp) {
     const palette=Tactics.uniforms[Save.d.uniform]||Tactics.uniforms[0]
-    const team=Save.d.uniform?palette[1]:0xb6ff78
-    const look = {c0:rgb(palette[1]),c1:rgb(palette[2]),c2:[...rgb(SKIN[slot%SKIN.length]),3],c3:rgb(0x4f593c),seed:slot*3.1}
+    const team=Save.d.uniform?palette[1]:0x76eaff
+    const look = {c0:rgb(palette[1]),c1:rgb(palette[2]),c2:[...rgb(SKIN[slot%SKIN.length]),3],c3:rgb(0x415569),seed:slot*3.1}
     return {
       slot, temp: !!temp, color: team, look, hp: 100, max: 100, alive: true, x: 0, z: 0, ox: 0, oz: 0,
       fireT: Math.random() * 0.3, recoil: 0, mdx: 0.22, mdy: 1.62, mdz: -1.1, dieT: 0, hurtT: 0, shootT: 9, animT: Math.random() * 2, mx: 0, my: 1.6, mz: -1, pose: 'aim',

@@ -152,7 +152,10 @@ const UI = {
 
   resize(w, h) {
     this.w = w; this.h = h
-    this.pr = Math.min(window.devicePixelRatio || 1, 2)
+    // The transparent effects canvas is cleared and composited every frame.
+    // Cap retina fill cost on tablets. DOM labels stay at device resolution.
+    const limit = Input.touchUI ? Math.max(1, Math.sqrt(2e6/(w*h))) : 2
+    this.pr = Math.min(window.devicePixelRatio || 1, 2, limit)
     this.cv.width = Math.round(w * this.pr); this.cv.height = Math.round(h * this.pr)
     this.s = U.clamp(Math.min(w, h) / 430, 0.8, 1.45)
   },
@@ -542,18 +545,23 @@ const UI = {
       g.save()
       g.translate(x,y);g.scale(size,size)
       g.textAlign='center';g.textBaseline='middle'
-      g.fillStyle='#031826f5';g.strokeStyle=run.railLock?'#fff':'#53edff';g.lineWidth=2
+      const plate=g.createLinearGradient(0,-55,0,31)
+      plate.addColorStop(0,'#104c72');plate.addColorStop(.45,'#092a46');plate.addColorStop(1,'#041422')
+      g.fillStyle=plate;g.strokeStyle=run.railLock?'#fff':'#53edff';g.lineWidth=2
       g.beginPath();g.roundRect(-40,-55,80,86,8);g.fill();g.stroke()
       g.fillStyle='#9cefff';g.font='bold 12px Arial'
       g.fillText(item.name.toUpperCase(),0,-44,74)
       if(item.gun){
-        g.fillStyle='#9ad8e3';g.fillRect(-37,-35,74,31)
+        const light=g.createLinearGradient(0,-35,0,-4)
+        light.addColorStop(0,'#62c5ee');light.addColorStop(.52,'#dcfcff');light.addColorStop(1,'#4ab1dc')
+        g.fillStyle=light;g.beginPath();g.roundRect(-37,-35,74,31,4);g.fill()
         g.drawImage(Icons.gun(WEAPONS[item.gun].gun,216,90),-36,-35,72,30)
       }else g.drawImage(Icons.get(item.icon,64),-16,-36,32,32)
       g.fillStyle='white';g.font='900 18px Arial'
       g.fillText(run.rail+' / '+item.hits,0,10)
       g.fillStyle='#215367';g.fillRect(-34,22,68,5)
       g.fillStyle='#52faff';g.fillRect(-34,22,68*(run.railLock?run.railLock/.75:run.rail/item.hits),5)
+      g.fillStyle='#04233b';for(let i=1;i<5;i++)g.fillRect(-34+68*i/5,22,1,5)
       g.restore()
     }
     // Floating numbers.

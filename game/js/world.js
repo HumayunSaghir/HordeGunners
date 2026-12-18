@@ -122,6 +122,6 @@ const World = {
     this.key.intensity = 2.6 + (this.flash || 0)
     this.flash = Math.max(0, (this.flash || 0) - dt * 10)
     Districts.update(time)
-    Bridge.rail.position.z=(time*2.8)%.48
+    Bridge.belt.offset.y=(time*2.8/3.2)%1
   },
 }

@@ -125,11 +125,14 @@ const Game = {
   resize() {
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight)
     const dpr = window.devicePixelRatio || 1
-    const caps = Input.touchUI ? [1, 1.5, 2] : [0.85, 1.25, 2]
+    const caps = Input.touchUI ? [Save.d.quality < 0 ? 1.75 : 1, 1.75, 2] : [1, 1.25, 2]
     this.basePR = Math.min(dpr, caps[this.quality])
     // Keep big screens affordable on integrated GPUs.
-    const px = w * h * this.basePR * this.basePR, budget = Input.touchUI ? 1.6e6 : (this.quality === 2 ? 3.7e6 : 2.4e6)
+    const px = w * h * this.basePR * this.basePR, budget = Input.touchUI ? (Save.d.quality < 0 ? 1.12e6 : 1.6e6) : (this.quality === 2 ? 3.7e6 : 2.4e6)
     if (px > budget) this.basePR *= Math.sqrt(budget / px)
+    // Scale only the extra retina samples, never halve a native-resolution scene.
+    this.minScale = Math.min(1, (Input.touchUI && w*h < 500000 ? 1.25 : 1) / this.basePR)
+    this.dynScale = Math.max(this.minScale,this.dynScale)
     this.renderer.setPixelRatio(this.basePR * this.dynScale)
     this.renderer.setSize(w, h, false)
     const aspect = w / h, cam = this.cam
@@ -179,7 +182,8 @@ const Game = {
     this.clock += dt
     Chars.uTime.value = this.clock
     if (this.state === 'play') {
-      const n = Math.ceil(dt / (1 / 60) - 1e-6), h = dt / n
+      // Allow sub-millisecond rAF jitter before scheduling another physics step.
+      const n = Math.max(1, Math.ceil(dt * 60 - .04)), h = dt / n
       for (let i = 0; i < n; i++) this.step(h * this.slow)
       this.trackFps(dt)
     } else if (this.state === 'menu') this.ambient(dt)
@@ -212,13 +216,13 @@ const Game = {
     this.fpsAcc = 0; this.fpsN = 0
     let s = this.dynScale
     // Changing shadow shaders can stall WebGL. Queue that change for a break.
-    if (Save.d.quality < 0 && (this.dynScale <= 0.56 || avg > 1/35) && avg > 1 / 44 && this.quality > 0) {
+    if (Save.d.quality < 0 && (this.dynScale <= this.minScale || avg > 1/35) && avg > 1 / 44 && this.quality > 0) {
       if (++this.slowSecs >= 2)this.lowerAtBreak=true
     } else this.slowSecs = 0
-    if (avg > 1 / 47) { s = Math.max(0.55, s * (avg>1/35 ? .72 : .88)); this.fpsGood = 0 }
+    if (avg > 1 / 53) { s = Math.max(this.minScale, s * (avg>1/35 ? .82 : .92)); this.fpsGood = 0 }
     else if (avg < 1 / 57) { if (++this.fpsGood >= 3 && s < 1) { s = Math.min(1, s * 1.06); this.fpsGood = 0 } }
     else this.fpsGood = 0
-    if (s !== this.dynScale) { this.dynScale = s; this.renderer.setPixelRatio(this.basePR * s); UI.resize(window.innerWidth, window.innerHeight) }
+    if (s !== this.dynScale) { this.dynScale = s; this.renderer.setPixelRatio(this.basePR * s) }
   },
 
   // Menu backdrop: a restless foreground group with walkers moving through the mist.
@@ -715,6 +719,8 @@ const Game = {
   },
 
   updateZombies(h) {
+    const steerBlend=1-Math.exp(-5*h), turnBlend=1-Math.exp(-8*h)
+    const stride=6.283/Chars.clips.shamble.dur
     const live = Ents.live
     for (let i = live.length - 1; i >= 0; i--) {
       const zb = live[i]
@@ -750,7 +756,7 @@ const Game = {
       }
       // Walking: straight down the street, then homing in on the nearest gunner.
       // Lurch forward on the planted foot. Animation and translation share the same rate.
-      const v = zb.speed * (zb.type === 0 ? 1 + (zb.limp?.12:.045)*Math.sin(zb.animT*6.283/Chars.clips.shamble.dur) : 1)
+      const v = zb.speed * (zb.type === 0 ? 1 + (zb.limp?.12:.045)*Math.sin(zb.animT*stride) : 1)
       let dirx = 0, dirz = 1
       const s = zb.z > -10 && this.nearestSoldier(zb.x, zb.z)
       if (s) {
@@ -780,12 +786,12 @@ const Game = {
         dirx=Math.max(dirx,U.clamp((.12-gap)*.65,-1,.16))
         dirz=Math.sqrt(Math.max(.05,1-dirx*dirx))
       }
-      zb.vx = U.damp(zb.vx, dirx * v, 5, h)
+      zb.vx += (dirx*v-zb.vx)*steerBlend
       zb.x = U.clamp(zb.x + zb.vx * h, -5.6, 5.6)
       zb.z += dirz * v * h
       const turn=Math.atan2(zb.vx,dirz*v)-zb.yaw
-      zb.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-8*h))
-      zb.animT += h * Math.hypot(zb.vx,dirz*v)/(T0.nat*zb.scale)
+      zb.yaw+=(Math.abs(turn)<=Math.PI?turn:Math.atan2(Math.sin(turn),Math.cos(turn)))*turnBlend
+      zb.animT += h * Math.sqrt(zb.vx*zb.vx+dirz*dirz*v*v)/(T0.nat*zb.scale)
       zb.groanT -= h
     }
   },
@@ -803,7 +809,7 @@ const Game = {
     }
     function push(p, q) {
       const dx = q.x - p.x, dz = q.z - p.z, rr = (p.r + q.r) * 0.8
-      if (dx * dx + dz * dz >= rr * rr) return
+      if (Math.abs(dx)>=rr || dx * dx + dz * dz >= rr * rr) return
       const d = Math.sqrt(dx * dx + dz * dz) || 0.01, o = (rr - d) * 0.3
       const nx = d > 0.02 ? dx / d : (Math.random() - 0.5), nz = d > 0.02 ? dz / d : 0
       // Attackers hold their ground; the ones behind flow around them.

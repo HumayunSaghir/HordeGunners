@@ -11,7 +11,10 @@ const assert=require('node:assert/strict')
    await p.tap('#bPlay')
    const names=await p.evaluate(()=>{
      for(const model of Object.values(BRIDGE_CAST.models))for(const key of ['near','far']){
-       const weights=new Uint8Array(b64buf(model[key].sw))
+       const weights=new Uint8Array(b64buf(model.near.sw))
+       const uv=new Float32Array(b64buf(model.near.uv))
+       if(uv.length!==weights.length/2)throw Error('Missing texture coordinates')
+       for(const i of new Uint16Array(b64buf(model[key].idx)))if(i*2>=uv.length)throw Error('Bad LOD index')
        for(let i=0;i<weights.length;i+=4)if(weights[i]+weights[i+1]+weights[i+2]+weights[i+3]!==255)throw Error('Unnormalized skin weights')
      }
      Save.d.coins=1000000

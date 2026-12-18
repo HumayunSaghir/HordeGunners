@@ -4,6 +4,12 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptSimplifier as opt} from '/node_modules/meshoptimizer/meshopt_simplifier.module.js'
 await opt.ready
+function lowerDetail(opt,indices,positions,uv){
+  // Preserve UV islands. Weight texture distortion alongside geometric error.
+  opt.useExperimentalFeatures=true
+  const [lod]=opt.simplifyWithAttributes(indices,positions,3,uv,2,[.12,.12],null,6600,.045,[])
+  return lod
+}
 const A=window.ASSET_CHARS, out={models:{}}
 const bytes=Uint8Array.from(atob(A.anim),s=>s.charCodeAt(0))
 const matrices=Float32Array.from(new Uint16Array(bytes.buffer),T.DataUtils.fromHalfFloat)
@@ -38,10 +44,8 @@ for(const [key,slug,arm,hip,ankle] of cast){
  const g=obj.geometry, attr=g.attributes, P=attr.position
  const model=out.models[key]={slug}
  const tex=canvas(boss?1024:768,boss?1024:768)
- let pixels
  for(const [prop,src] of [['map',obj.material.map],['normal',obj.material.normalMap]]){
    tex.drawImage(src.image,0,0,tex.canvas.width,tex.canvas.height)
-   if(prop==='map')pixels=tex.getImageData(0,0,tex.canvas.width,tex.canvas.height).data
    model[prop]=tex.canvas.toDataURL('image/webp',prop==='map'?.91:.72)
  }
  const [shoulder,elbow,wrist]=arm.map(p=>V(...p))
@@ -136,35 +140,27 @@ for(const [key,slug,arm,hip,ankle] of cast){
    }
  }
  g.setIndex(indices);g.computeVertexNormals()
- for(const lod of ['near','far']){
-   const far=lod==='far',weld=new Map(),remap=new Map()
-   const src=Uint32Array.from(indices,i=>{
-     if(!far)return i
-     const hash=V().fromBufferAttribute(P,i).toArray().map(n=>Math.round(n*30)).join(',')
-     if(!weld.has(hash))weld.set(hash,i)
-     return weld.get(hash)
-   })
+ {
+   const remap=new Map()
+   const src=Uint32Array.from(indices)
    const clean=src.filter((v,i)=>{const t=i-i%3;return src[t]!==src[t+1]&&src[t]!==src[t+2]&&src[t+1]!==src[t+2]})
-   const [ix]=opt.simplify(clean,P.array,3,Math.min(clean.length,(far?1800:boss?17500:9300)*3),1,[])
-   const pos=[],norm=[],uv=[],colors=[],bones=[],weights=[],idx=[]
+   const [ix]=opt.simplify(clean,P.array,3,Math.min(clean.length,(boss?17500:9300)*3),1,[])
+   const pos=[],norm=[],uv=[],bones=[],weights=[],idx=[]
    for(const i of ix){
      if(!remap.has(i)){
        remap.set(i,pos.length/3)
        pos.push(P.getX(i),P.getY(i),P.getZ(i))
        for(let k=0;k<3;k++)norm.push(Math.round(attr.normal.getComponent(i,k)*127))
        const u=attr.uv.getX(i),v=attr.uv.getY(i)
-       if(far){
-         // UV seams vanish during welding. Sample the original texture before that
-         // information is lost instead of stretching an atlas across adjacent faces.
-         const w=tex.canvas.width,offset=4*(Math.floor(v*w)*w+Math.floor(u*w))
-         for(let j=0;j<3;j++)colors.push(Math.round(255*Math.pow(pixels[offset+j]/255,2.2)))
-       }else uv.push(u,v)
+       uv.push(u,v)
        bones.push(...si.subarray(i*4,i*4+4));weights.push(...sw.subarray(i*4,i*4+4))
      }
      idx.push(remap.get(i))
    }
-   console.log(key,lod,pos.length/3,idx.length/3)
-   model[lod]={col:encode(new Uint8Array(colors)),pos:encode(new Float32Array(pos)),nrm:encode(new Int8Array(norm)),uv:encode(new Float32Array(uv)),si:encode(new Uint8Array(bones)),sw:encode(new Uint8Array(weights)),idx:encode(new Uint16Array(idx))}
+   const far=lowerDetail(opt,new Uint16Array(idx),new Float32Array(pos),new Float32Array(uv))
+   model.far={idx:encode(far)}
+   console.log(key,pos.length/3,idx.length/3,far.length/3)
+   model.near={col:"",pos:encode(new Float32Array(pos)),nrm:encode(new Int8Array(norm)),uv:encode(new Float32Array(uv)),si:encode(new Uint8Array(bones)),sw:encode(new Uint8Array(weights)),idx:encode(new Uint16Array(idx))}
  }
 
  const scene=new T.Scene(),light=new T.DirectionalLight(0xffedd9,2.5)

@@ -13,7 +13,7 @@ const Infected = {
       const normalMap=loader.load(model.normal)
       normalMap.flipY=false
       for(const lod of ['near','far']){
-        const base={map:lod==='near'?map:null,vertexColors:true,side:T.DoubleSide}
+        const base={map,vertexColors:true,side:T.DoubleSide}
         const mat=lod==='near'?new T.MeshStandardMaterial({...base,normalMap,normalScale:new T.Vector2(.84,.84),roughness:.69}):new T.MeshLambertMaterial(base)
         mat.onBeforeCompile=sh=>{
           sh.uniforms.uBones=Chars.uBones
@@ -21,7 +21,7 @@ const Infected = {
             ${SKIN_VERT}
             attribute vec3 iC0; attribute vec4 iC3; attribute vec4 iFx; varying float vFlash; varying vec3 vMark;`)
             .replace('#include <beginnormal_vertex>',`
-              mat4 sk=skinAt(int(iAnim.x))*(1.-iAnim.z)+skinAt(int(iAnim.y))*iAnim.z;
+              mat4 sk=pose();
               vec3 objectNormal=normalize(mat3(sk)*normal);
               vFlash=iC3.a*.18;
             `).replace('#include <begin_vertex>',`
@@ -31,8 +31,8 @@ const Infected = {
               if(iFx.x>0.){
                 float shoulder=smoothstep(1.04,1.29,position.y)*(1.-smoothstep(1.42,1.54,position.y));
                 float veins=smoothstep(.86,1.,sin(position.y*57.+sin(position.x*31.)+position.z*17.));
-                vColor.rgb*=mix(vec3(1.),.37+1.7*iC0,.68);
-                vMark=iC0*(.14*shoulder+.26*veins*shoulder+.07)*iFx.x;
+                vColor.rgb*=mix(vec3(1.),.56+1.38*iC0,.32+.33*shoulder);
+                vMark=iC0*(.065*shoulder+.24*veins*shoulder+.008)*iFx.x;
               }
               float variation=fract(iFx.w*.38);
               vColor.rgb*=mix(vec3(.64,.72,.78),vec3(1.09,.89,.81),variation);
@@ -43,11 +43,17 @@ const Infected = {
             'totalEmissiveRadiance+=vMark+vec3(1.,.19,.04)*vFlash;')
         }
         const g=new T.BufferGeometry(), src=model[lod], id=name+lod
-        for(const [key,attr,type,n,norm] of [
-          ['pos','position',Float32Array,3],['uv','uv',Float32Array,2],['si','aBone',Uint8Array,4],
-          ['sw','aW',Uint8Array,4,true],['nrm','normal',Int8Array,3,true],
-        ])g.setAttribute(attr,new T.BufferAttribute(new type(b64buf(src[key])),n,norm))
-        g.setAttribute('color',new T.BufferAttribute(src.col?new Uint8Array(b64buf(src.col)):new Uint8Array(g.attributes.position.count*3).fill(255),3,true))
+        // Both levels reference the same skin, normals and texture coordinates.
+        if(lod==='far'){
+          const attrs=Chars.geos[name+'near'].attributes
+          for(const key in attrs)g.setAttribute(key,attrs[key])
+        }else{
+          for(const [key,attr,type,n,norm] of [
+            ['pos','position',Float32Array,3],['uv','uv',Float32Array,2],['si','aBone',Uint8Array,4],
+            ['sw','aW',Uint8Array,4,true],['nrm','normal',Int8Array,3,true],
+          ])g.setAttribute(attr,new T.BufferAttribute(new type(b64buf(src[key])),n,norm))
+          g.setAttribute('color',new T.BufferAttribute(new Uint8Array(g.attributes.position.count*3).fill(255),3,true))
+        }
         g.setIndex(new T.BufferAttribute(new Uint16Array(b64buf(src.idx)),1))
         Chars.geos[id]=g
         this.groups[id]=new Crowd(scene,id,Ents.zMax,mat,null)
@@ -55,13 +61,23 @@ const Infected = {
     }
     this.list=Object.values(this.groups)
     // Beyond bullet range the approaching column uses an animated atlas instead of skeletons.
-    const geo=new T.PlaneGeometry(2.67,2.67)
+    // Across all 48 poses, occupied pixels span columns 31..96 of 128.
+    // Reserve a four-pixel filter margin without shading the empty wings.
+    const geo=new T.PlaneGeometry(2.67*74/128,2.67)
+    const uv=geo.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setX(i,(27+uv.getX(i)*74)/128)
     const field=new T.InstancedMesh(geo,new T.MeshBasicMaterial({
       map:loader.load(data.sheet),alphaTest:.33,side:T.DoubleSide
     }),680)
     const tick={value:0},travel={value:0}
     field.material.map.colorSpace=T.SRGBColorSpace
+    // Sharpen small figures while retaining smooth mip transitions.
+    const sampleSheet=sh=>{
+      sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',
+        'diffuseColor *= texture2D(map, vMapUv, -.65);')
+    }
     field.material.onBeforeCompile=sh=>{
+      sampleSheet(sh)
       sh.uniforms.tick=tick;sh.uniforms.travel=travel
       sh.vertexShader='uniform float tick,travel; attribute float offset;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
         vMapUv.x=(vMapUv.x+mod(floor(tick*(.91+.18*fract(offset))+offset),16.))/16.;
@@ -91,6 +107,7 @@ const Infected = {
     rearGeo.setAttribute('phase',phase)
     const rearMat=new T.MeshBasicMaterial({map:field.material.map,alphaTest:.38})
     rearMat.onBeforeCompile=sh=>{
+      sampleSheet(sh)
       sh.vertexShader='attribute float phase;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
         vMapUv.x=(vMapUv.x+mod(floor(phase),16.))/16.;
         vMapUv.y=.75+vMapUv.y*.25-floor(phase/16.)*.25;`)
@@ -100,7 +117,6 @@ const Infected = {
     this.rear.count=0
     this.rear.instanceMatrix.setUsage(T.DynamicDrawUsage)
     this.phase=phase
-    this.dummy=d
     scene.add(this.rear)
   },
   render(ents){
@@ -114,22 +130,20 @@ const Infected = {
     const fr=ents.fr
     let rearCount=0
     const lean=ents.q===0 || Game.dynScale<.8
-    const cutoff=lean ? -9 : Input.touchUI ? -14 : -19
+    const cutoff=lean ? -10 : ents.q===2 ? -19 : -14
     for(const list of [ents.live,ents.dying]) for(const z of list){
       // At low detail retire distant corpses after the fall. Every living
       // target remains visible and all hit detection stays in the simulation.
       if(lean && z.dying>1.1 && z.z<cutoff)continue
       const name=z.type===2||z.model===3?'warden':z.model===2?'revenant':'walker'
-      const near=z.model===4||(z.type===2 && (z.scale>3||(!lean && z.z>-12)))||(!z.guard&&z.z>(lean?-5:-8)&&(ents.q>0 || Save.d.quality<0))
+      const near=z.model===4||(z.type===2 && (z.scale>3||(!lean && z.z>-12)))||(!z.guard&&z.dying<1.4&&z.z>(lean?-5:-8)&&(ents.q>0 || Save.d.quality<0))
       const attacking=z.state==='attack'
       const clip=z.dying?'death':z.wind>0?(z.variant===2||z.variant===3?'throw':'zidle'):z.guard?'zidle':attacking?'zscratch':z.limp?'limp':ZTYPES[z.type].anim
       const t=z.dying || (z.wind>0 ? z.castTime : attacking?z.atkT:z.animT)
       if(z.variant<0 && (z.type===0 || (lean && z.z<-21 && z.type!==2)) && !z.dying && !attacking && !z.guard && z.z<cutoff && (!z.flash || lean)){
-        const d=this.dummy
-        d.scale.setScalar(z.scale/1.27)
-        d.position.set(z.x,.91*z.scale,z.z)
-        d.updateMatrix()
-        this.rear.setMatrixAt(rearCount,d.matrix)
+        const a=this.rear.instanceMatrix.array,o=rearCount*16
+        a[o]=a[o+5]=a[o+10]=z.scale/1.27
+        a[o+12]=z.x;a[o+13]=.91*z.scale;a[o+14]=z.z
         this.phase.array[rearCount++]=(name==='warden'?32:name==='revenant'?16:0)+16*((t/Chars.clips.shamble.dur)%1)
         continue
       }
@@ -242,15 +256,45 @@ const Bridge = {
     box(0,16,-48,14,2,2,0xab3226)
     mesh(parts)
 
-    const blue=[]
-    for(let j=0;j<192;j++){
-      const z=this.railStart-j*.48
-      blue.push(Geo.P(Geo.box(1.68,1.8,.36),0x018aa8,this.railX,.92,z))
-      blue.push(Geo.P(Geo.box(this.railWidth,.05,.13),0x147c9b,this.railX,1.933,z-.207))
-      blue.push(Geo.P(Geo.box(this.railWidth,.16,.35),0x74eaff,this.railX,1.88,z))
+    // Fixed housing matches the collision boundary. Only the belt UVs travel.
+    this.rail=new T.Group()
+    scene.add(this.rail)
+    const blue=[], length=92, center=this.railFront-length/2
+    const strip=(x,y,w,h,color)=>blue.push(Geo.P(Geo.box(w,h,length),color,this.railX+x,y,center))
+    strip(0,.93,1.68,1.86,0x103656)
+    for(const side of [-1,1]){
+      strip(side*.79,1.86,.14,.19,0x157eaf)
+      strip(side*.80,1.96,.08,.025,0x96ffff)
+      strip(side*.845,1.62,.03,.06,0x02c9fb)
     }
-    this.rail=mesh(blue,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}))
-    this.rail.castShadow=true
+    const housing=mesh(blue,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}))
+    housing.castShadow=true
+    this.rail.add(housing)
+    const tile=document.createElement('canvas')
+    tile.width=256;tile.height=512
+    const ctx=tile.getContext('2d'), face=ctx.createLinearGradient(0,0,256,0)
+    for(const [t,color] of [[0,'#073c75'],[.09,'#0b96dc'],[.45,'#36daff'],[.8,'#13bafe'],[1,'#045da0']])
+      face.addColorStop(t,color)
+    ctx.fillStyle='#054676';ctx.fillRect(0,0,256,512)
+    for(let y=0;y<512;y+=128){
+      ctx.fillStyle=face;ctx.fillRect(0,y,256,122)
+      ctx.fillStyle='#98f5ff';ctx.fillRect(0,y,256,5)
+      ctx.fillStyle='#036da7';ctx.fillRect(0,y+115,256,7)
+      for(const x of [15,241]){
+        ctx.fillStyle='#064377';ctx.fillRect(x-6,y+23,12,76)
+        ctx.fillStyle='#beffff';ctx.fillRect(x-4,y+31,8,59)
+      }
+    }
+    ctx.strokeStyle='#d4ffff';ctx.lineWidth=16
+    for(const y of [160,214]){
+      ctx.beginPath();ctx.moveTo(55,y);ctx.lineTo(128,y+37);ctx.lineTo(201,y);ctx.stroke()
+    }
+    const belt=this.belt=new T.CanvasTexture(tile)
+    belt.colorSpace=T.SRGBColorSpace;belt.wrapT=T.RepeatWrapping
+    belt.repeat.y=length/3.2;belt.anisotropy=4
+    const deck=new T.Mesh(new T.PlaneGeometry(1.46,length),new T.MeshBasicMaterial({map:belt,toneMapped:false}))
+    deck.rotation.x=-Math.PI/2;deck.position.set(this.railX,1.94,center)
+    this.rail.add(deck)
     this.container=Geo.merge([
       Geo.P(Geo.box(4,2.47,5.8),0xb60a05,0,1.245,-2.9),
       ...Array.from({length:25},(_,i)=>Geo.P(Geo.box(.076,2.49,5.86),0xe31205,-1.92+i*.16,1.25,-2.9)),
