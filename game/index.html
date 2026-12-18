@@ -23,7 +23,7 @@
 <script>
   // Loading progress: scripts report as they arrive, then the game reports its build steps.
   var LP = {
-    n: 0, total: 18,
+    n: 0, total: 19,
     set: function (f, m) { var e = document.getElementById('lf'); if (e) e.style.width = Math.round(f * 100) + '%'; if (m) { var t = document.getElementById('lm'); if (t) t.textContent = m } },
     tick: function () { this.n++; this.set(0.05 + 0.6 * this.n / this.total) },
     frame: function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0) }) }) },
@@ -232,6 +232,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script defer src="js/ui.js" onload="LP.tick()"></script>
 <script defer src="js/portal.js" onload="LP.tick()"></script>
 <script defer src="js/campaign.js" onload="LP.tick()"></script>
+<script defer src="js/encounters.js" onload="LP.tick()"></script>
 <script defer src="js/game.js" onload="LP.tick()"></script>
 </body>
 </html>

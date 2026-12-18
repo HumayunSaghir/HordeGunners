@@ -33,6 +33,7 @@ Download realistic-zombie-man.glb, zombie-woman-character.glb and zombie-office-
 - `dev/`: tests and tools. Run `npm install` once; they use the installed Chrome.
 
 ## Tuning
+- District specialists and boss volleys are in game/js/encounters.js. The level generator replaces walkers in the existing formation and never adds another wave. Run node dev/encounters.cjs for all five attack patterns, warning radii, pause and cleanup.
 - The Route screen groups sectors into tours of five. Each tour awards the next permanent rifle once all five are cleared with at least ten total stars. At the weapon cap it pays 1,000 coins instead. Perks derive from best stars across the campaign. Save.d.tours records paid tours.
 - Campaign and Districts in game/js/campaign.js control the daily campaign objective, perks, tour reward and scenery. The 150-coin daily payment is separate from the ad-eligible level total and resets at midnight UTC. The raid uses a rotating environment without campaign perks.
 - Run node dev/campaign.cjs for route, progression and persistence checks.

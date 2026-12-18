@@ -23,7 +23,6 @@ const REWARDS = {
   heal: { label: 'HEAL', color: '#46e06a' },
   grenade: { label: 'BOOM', color: '#ff6a2a' },
 }
-const BOSS_NAMES = ['The Mourner', 'The Drifter', 'Patient Zero', 'The Widow', 'The Hollow Man', 'The Warden']
 const DAILY = [50, 80, 120, 160, 220, 300, 500]
 // Milestones: [save tier field, stat, goals, reward per tier, label]
 const MILESTONES = [
@@ -107,7 +106,7 @@ const Game = {
     for (const k of Object.keys(REWARDS)) Ents.crateIcon(k)
     for(const w of WEAPONS)Icons.gun(w.gun,216,90)
     const g = Ents.makeGate(-25, { kind: 'mul', v: 2, label: '×2' }, { kind: 'add', v: 1, label: '+1' })
-    Ents.makeBoss(-30, 10, 'x', 0)
+    Ents.makeBoss(-30, 10, 'x', 1)
     const s = [Ents.makeSoldier(0, false)]
     Bullets.spawn(0, 1, -5, 0, -40, 1, 1, 0, 0, 0)
     FX.explosion(0, 1, -10, 1); FX.marker(0, -5, 1); FX.blood(0, 1, -6, 3)
@@ -491,8 +490,10 @@ const Game = {
     for(let row=0;row<rows;row++)for(let j=0;j<10;j++){
       const flank=flanks.find(f=>row>=f.row && row<f.row+Math.min(5,1+n) && j===(f.side<0?0:9))
       const runner=!flank && row>=15 && r()<Math.min(.25,.04*n)
-      const heavy=site===3 && row%9===5 && j===(row%2?2:6)
-      ev.push({t:0,k:'z',type:heavy?2:0,x:-3.91+j*.91+R(-.25,.25),
+      // One specialist every few ranks, with a new lane sequence each tour.
+      const special=row%(n>5?3:4)===1 && j===1+(row*3+n)%7
+      const heavy=!special && site===3 && row%9===5 && j===(row%2?2:6)
+      ev.push({t:0,k:'z',special,type:heavy?2:0,x:-3.91+j*.91+R(-.25,.25),
         z:-10.2-row*1.25+R(-.46,.46)-(j>=7?2.15:0)-depth(j),
         rushAt:flank?flank.at+(row-flank.row)*.42:runner?R(4,dur*.64):0,
         rushSide:flank?.side, rushType:flank && n>4?3:1})
@@ -505,7 +506,7 @@ const Game = {
     ev.sort((a, b) => a.t - b.t)
     return {
       n, site, dur, ev, total, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,22))), spdMul: Math.min(1.18,.8+.035*n)*(site===2 ? .85 : 1),
-      bossName: BOSS_NAMES[(n - 1) % BOSS_NAMES.length],
+      bossName: Encounters.roster[site].boss,
       throwGap: Math.max(2.2, 5 - 0.2 * n),
     }
   },
@@ -597,6 +598,7 @@ const Game = {
         zb.speed *= .81; zb.scale*=1.055
         zb.rushAt=e.rushAt; zb.rushType=e.rushType; zb.rushSide=e.rushSide
         if (!e.type) zb.hp=zb.max=2.5*L.hpMul
+        if(e.special){zb.rushAt=0;Encounters.prepare(zb,L.site)}
       }
       this.pending.shift()
     }
@@ -663,6 +665,7 @@ const Game = {
       if(!run.remaining){
         // Let the final death play out. The warning and pause use simulation time.
         this.phase='inbound'
+        for(const r of Ents.rocks.slice())Ents.removeRock(r)
         run.alert=0
         run.alertEnd=this.t+1.7
         UI.hint(null)
@@ -702,6 +705,7 @@ const Game = {
         zb.steer=type.steer
       }
       Ents.impulseStep(zb,h)
+      if(zb.variant>=0 && Encounters.advance(zb,h))continue
       const T0=ZTYPES[zb.type]
       zb.flash = Math.max(0, zb.flash - h)
       if (zb.state === 'attack') {
@@ -716,7 +720,10 @@ const Game = {
         zb.atkT += h * SCRATCH_LEN / T0.atk
         if (!zb.hitDone && zb.atkT >= SCRATCH_HIT) {
           zb.hitDone = true
-          if (d < zb.r + 1.0) { this.damageSoldier(s, zb.dmg); Sound.attack() }
+          if(zb.variant===1){
+            for(const unit of this.squad)if(unit.alive && Math.hypot(unit.x-zb.x,unit.z-zb.z)<2.15)this.damageSoldier(unit,zb.dmg)
+            Sound.attack()
+          }else if (d < zb.r + 1.0) { this.damageSoldier(s, zb.dmg); Sound.attack() }
         }
         if (zb.atkT >= SCRATCH_LEN) { zb.atkT -= SCRATCH_LEN; zb.hitDone = false; if (d > zb.r + 1.4) zb.state = 'walk' }
         continue
@@ -731,6 +738,11 @@ const Game = {
         if (d < zb.r + 0.55) { zb.state = 'attack'; zb.target = s; zb.atkT = 0; zb.hitDone = false; continue }
         dirx = U.clamp(dx / d, -zb.steer / v, zb.steer / v); dirz = Math.sqrt(Math.max(0.05, 1 - dirx * dirx)) * Math.sign(dz || 1)
       } else dirx = .06*Math.sin(zb.animT*1.6)
+      if(zb.dash>0){
+        if(zb.variant===4 && zb.dash>.55)dirx=zb.side*(zb.dash>1.02 ? .77 : -.74)
+        else if(zb.variant===0)dirx=U.clamp((zb.aimX-zb.x)/Math.max(1,-zb.z),-.62,.62)
+        dirz=Math.sqrt(Math.max(.05,1-dirx*dirx))
+      }
       // Approach the open side of a container instead of marching through it.
       for(const c of Ents.crates){
         const gap=c.z-5.88-zb.z
@@ -782,6 +794,7 @@ const Game = {
 
   hitZombie(zb, dmg, knock, w) {
     if (!zb.alive) return
+    if(zb.armor){knock=0;dmg*=.7;FX.spark(zb.x,1.7,zb.z,0xffbd3a)}
     zb.hp -= dmg; zb.flash = 0.11
     if (zb.state !== 'attack') zb.pushZ=Math.max(-8,zb.pushZ-knock*(zb.type===2?1.5:5))
     zb.acc += dmg
@@ -792,6 +805,11 @@ const Game = {
   },
   killZombie(zb, noCoin, blast=false) {
     Ents.killZombieBody(zb)
+    if(zb.variant===3 && !blast && !noCoin){
+      this.run.blasts.push({x:zb.x,z:zb.z,r:2.65,travel:0})
+      FX.explosion(zb.x,1,zb.z,.85)
+      Sound.explode(false)
+    }
     if(!blast)FX.burst(zb.x, zb.z, zb.type)
     World.blood(zb.x + U.rand(-0.3, 0.3), zb.z - 0.4, zb.type === 2 ? 2.4 : 1.5)
     Sound.kill()
@@ -921,11 +939,12 @@ const Game = {
     // A bigger squad meets a tougher boss, so the fight always lasts.
     const hp = Math.round(L.bossHp * (0.55 + 0.1 * this.aliveCount()))
     const b = Ents.makeBoss(-36, hp, L.bossName, L.n)
-    b.x = this.squadX * 0.5; b.throwT = 4
+    b.x = this.squadX * 0.5; b.throwT = 1.35
+    b.strafe=b.x>0?-1:1
     UI.bossBar(true, 1, L.bossName)
     // Crates still far down the street would shield the boss: they burst open with their reward.
     for (const c of Ents.crates.slice()) if (c.z < -18) this.openCrate(c)
-    UI.banner('BOSS: ' + L.bossName.toUpperCase(), '#ff4a3a', 1.8)
+    UI.banner(L.bossName.toUpperCase(), '#ff865f', .95)
     Sound.roar(); Sound.setMusic('boss')
     FX.shake = 0.6
   },
@@ -939,11 +958,12 @@ const Game = {
       if (b.dying > 3.6) { Ents.removeBoss(); if (this.state === 'play') this.win() }
       return
     }
+    Encounters.follow(b,h)
     b.yaw = U.damp(b.yaw, Math.atan2(this.squadX - b.x, SQUAD_Z - b.z) * 0.8, 3, h)
     if (!b.enraged && b.hp <= b.max*.45) {
       b.enraged = true
       b.throwT = Math.min(b.throwT,.45)
-      UI.banner('FRENZY', '#ff643c', 1)
+      UI.banner('FRENZY', '#ff643c', .65)
       Sound.roar()
       World.flash = 2
     }
@@ -960,42 +980,36 @@ const Game = {
         }
       }
       else { b.state = 'smash'; b.actT = 0; b.hitDone = false }
-      b.x = U.clamp(b.x + U.clamp(this.squadX - b.x, -1, 1) * 0.5 * h, -3.5, 3.5)
+      const strafing=L.site===4 && b.z<BOSS_STOP-4
+      if(Math.abs(b.x)>=3.1)b.strafe=-Math.sign(b.x)
+      const vx=strafing ? b.strafe*(b.enraged?2.9:1.85) : U.clamp(this.squadX-b.x,-1,1)*.5
+      b.x=U.clamp(b.x+vx*h,-3.5,3.5)
       b.throwT -= h
       if (b.throwT <= 0 && b.z < BOSS_STOP - 4) { b.state = 'throw'; b.actT = 0; b.released = false }
     } else if (b.state === 'throw') {
       b.actT += h
       if (!b.released && b.actT >= THROW_RELEASE) {
         b.released = true
-        const tgt = this.randomSoldier()
-        if (tgt) {
-          const p = Ents.bossHand(this._hv || (this._hv = new T.Vector3()))
-          Ents.throwRock(p.x, p.y, p.z, tgt.x + U.rand(-0.3, 0.3), tgt.z, 1.4)
-          if (b.enraged && n >= 2) {
-            const second = tgt.x > 0 ? tgt.x-3.3 : tgt.x+3.3
-            Ents.throwRock(p.x,p.y,p.z,second,tgt.z,1.72)
-          }
-          Sound.whoosh()
-          if (!(Save.d.tut & 8)) { Save.d.tut |= 8; UI.hint('Move to dodge the rocks!', false, 3) }
-        }
+        Encounters.volley(b,Ents.bossHand(this._hv || (this._hv = new T.Vector3())))
+        if (!(Save.d.tut & 8)) { Save.d.tut |= 8; UI.hint('Move out of the red circles!', false, 3) }
       }
       if (b.actT >= Chars.clipLen('throw')) { b.state = 'walk'; b.throwT = L.throwGap * (b.enraged ? .62 : 1) * U.rand(0.85, 1.15) }
     } else if (b.state === 'smash') {
       // At the line: heavy claw swipes.
-      b.actT += h * 1.15
+      b.actT += h * [1.15,.90,1.05,.95,1.45][L.site]
       if (!b.hitDone && b.actT >= SCRATCH_HIT) {
         b.hitDone = true
         FX.shake = 0.55; Sound.explode(false); Sound.attack()
         FX.debris(b.x, 0.3, b.z + 2, 8, [0x3a3236, 0x5a4a44], 5, 0.25)
-        for (const s of this.squad) if (s.alive && Math.abs(s.x - b.x) < 2.8 && s.z - b.z < 5.5) this.damageSoldier(s, Math.min(40,14 + 2*n))
+        // A slow sweeping strike at the docks, a fast narrow claw in Neon Mile.
+        const reach=[2.8,3.45,2.4,2.9,1.95][L.site]
+        for(const s of this.squad)if(s.alive && Math.abs(s.x-b.x)<reach && s.z-b.z<5.5)
+          this.damageSoldier(s,Math.min(40,14+2*n))
       }
       if (b.actT >= SCRATCH_LEN) { b.actT = 0; b.hitDone = false }
     }
-    UI.bossBar(true, b.hp / b.max, b.name)
-  },
-  randomSoldier() {
-    const a = this.squad.filter(s => s.alive)
-    return a.length ? U.pick(a) : null
+    const attack=Encounters.roster[L.site].warning
+    UI.bossBar(true,b.hp/b.max,b.attackUntil>this.t?b.name+' · '+attack:b.name)
   },
   hitBoss(dmg, w, x, y, z) {
     const b = Ents.boss
@@ -1024,9 +1038,12 @@ const Game = {
       const r = Ents.rocks[i]
       r.t += h
       const p = Math.min(1, r.t / r.dur)
-      r.m.position.set(U.lerp(r.x0, r.x1, p), U.lerp(r.y0, 0.6, p) + Math.sin(p * Math.PI) * 4, U.lerp(r.z0, r.z1, p))
+      const arc=r.kind==='skip'?Math.abs(Math.sin(p*3*Math.PI))*1.3:
+        Math.sin(p*Math.PI)*(r.kind==='pulse'?1:r.kind==='ice'?2:4)
+      r.m.position.set(U.lerp(r.x0,r.x1,p),U.lerp(r.y0,.6,p)+arc,U.lerp(r.z0,r.z1,p))
+      if(r.kind==='vent' && Math.random()<h*24)FX.fire(r.x1+U.rand(-1,1),.1,r.z1,.8)
       r.m.rotation.x += h * 8; r.m.rotation.z += h * 5
-      const threatened = this.squad.some(s => s.alive && (s.x-r.x1)**2+(s.z-r.z1)**2 < 2.25)
+      const threatened = this.squad.some(s => s.alive && (s.x-r.x1)**2+(s.z-r.z1)**2 < r.radius*r.radius)
       if (threatened && r.dur-r.t < .38) r.close = true
       if (p >= 1) {
         if (r.close && !threatened) {
@@ -1037,8 +1054,8 @@ const Game = {
           UI.banner('CLOSE CALL  +4', '#96f9ff', .8)
           Sound.rack()
         }
-        FX.explosion(r.x1, 0.6, r.z1, 0.9); Sound.explode(false)
-        for (const s of this.squad) if (s.alive && (s.x - r.x1) ** 2 + (s.z - r.z1) ** 2 < 1.5 * 1.5) this.damageSoldier(s, Math.min(40,16+this.L.n*2))
+        Encounters.impact(r); Sound.explode(false)
+        for (const s of this.squad) if (s.alive && (s.x - r.x1) ** 2 + (s.z - r.z1) ** 2 < r.radius*r.radius) this.damageSoldier(s, r.damage || Math.min(40,16+this.L.n*2))
         Ents.removeRock(r)
       }
     }
@@ -1047,6 +1064,12 @@ const Game = {
   // ---------------- tutorial (first level) ----------------
   tutorial(h) {
     this.hintT += h
+    if(!this.run.raid && !this.run.briefed && !UI.hintText && this.phase==='waves' && this.t>1.5 &&
+      Ents.live.some(z=>z.variant>=0 && z.z>-14)){
+      const spec=Encounters.roster[this.L.site]
+      this.run.briefed=true
+      UI.hint(spec.unit+' · '+spec.tip,false,2.6)
+    }
     if (!(Save.d.tut & 1) && Input.moved > 60 && this.hintT > 1.5) { Save.d.tut |= 1; UI.hint(null) }
     if(!this.run.raid && (Save.d.tut&1) && !(Save.d.tut&2) && this.firstCrate?.alive && this.hintT>2.5){
       Save.d.tut|=2; UI.hint('Shoot the red container for a blast',false,2.8,'crate')
@@ -1127,7 +1150,7 @@ const Game = {
     this.layoutSquad(0, true)
     for (let i = Ents.live.length - 1; i >= 0; i--) if (Ents.live[i].z > -22) this.killZombie(Ents.live[i], true)
     for (const r of Ents.rocks.slice()) Ents.removeRock(r)
-    if (Ents.boss) { const b = Ents.boss; b.z = Math.min(b.z, SQUAD_Z - 18); b.state = 'walk'; b.throwT = 3 }
+    if (Ents.boss) { const b = Ents.boss; b.z = Math.min(b.z, SQUAD_Z - 18); b.state = 'walk'; b.throwT = 3; b.burst=0 }
     FX.explosion(this.squadX, 1, -6, 1.2)
     this.state = 'play'; this.slow = 1; this.last = performance.now()
     Input.reset()

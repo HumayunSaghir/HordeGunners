@@ -81,6 +81,7 @@ const Ents = {
     if(slot && !slot.alive && !slot.dying)zb=slot
     else for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
     if (!zb) return null
+    zb.variant=-1;zb.wind=zb.dash=0;zb.armor=false
     zb.rushAt=0; zb.pushX=zb.pushZ=0; zb.clip=null; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
     zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx * U.rand(.93,1.06)
@@ -324,8 +325,10 @@ const Ents = {
   // ---------- boss: a giant zombie ----------
   makeBoss(z, hp, name, n) {
     const look = { c0: rgb([0x3a2626, 0x2a3a2a, 0x3a3046][n % 3]), c1: rgb(0x2a2228), c2: [...rgb([0x8a7a90, 0x7a8a6a, 0x9a8070][n % 3]), 8 + 16], c3: rgb(0x1a1414), blood: 0.8, glow: 3, seed: n * 1.7 }
-    this.bc=Infected.groups[['wardennear','revenantnear','walkernear'][n%3]]
-    this.boss = { x: 0, z, y: 0, hp, max: hp, alive: true, name, scale: 3.7, sx: 1.08, r: 2.0, look, state: 'walk', animT: 0, actT: 0, throwT: 3, flash: 0, dying: 0, contactT: 0, released: false, yaw: 0 }
+    const spec=Encounters.roster[(n-1)%Encounters.roster.length]
+    this.bc=Infected.groups[spec.mesh+'near']
+    look.c0=rgb(spec.color)
+    this.boss = { x: 0, z, y: 0, hp, max: hp, alive: true, name, scale: spec.height, sx: spec.width, r: 2.0, look, state: 'walk', animT: 0, actT: 0, throwT: 3, flash: 0, dying: 0, contactT: 0, released: false, yaw: 0 }
     return this.boss
   },
   removeBoss() { this.boss = null },
@@ -350,7 +353,7 @@ const Ents = {
         fr[2]=mix*mix*(3-2*mix)
       }
       b.lastFrame=fr[fr[2]>.5?1:0]
-      this.bc.push(b.x, b.y, b.z, b.yaw, b.scale, b.sx, fr, b.look, b.flash > 0 ? 0.3 : 0, 0)
+      this.bc.push(b.x, b.y, b.z, b.yaw, b.scale, b.sx, fr, b.look, b.flash > 0 ? 0.3 : 0, 1)
       this.addShadow(b.x, b.z, 4.5)
     }
     if (b) this.bc.end()
@@ -374,12 +377,12 @@ const Ents = {
     g.setAttribute('color', new T.BufferAttribute(c, 3)); g.computeVertexNormals()
     return g
   },
-  throwRock(x0, y0, z0, x1, z1, dur) {
+  throwRock(x0, y0, z0, x1, z1, dur, radius=1.5) {
     const m = new T.Mesh(this.rockGeo, this.rockMat)
     m.position.set(x0, y0, z0); m.castShadow = this.q >= 1
     this.scene.add(m)
-    const ring = FX.marker(x1, z1, 1.5)
-    const r = { m, x0, y0, z0, x1, z1, t: 0, dur, ring, alive: true }
+    const ring = FX.marker(x1, z1, radius)
+    const r = { m, x0, y0, z0, x1, z1, t: 0, dur, radius, ring, alive: true }
     this.rocks.push(r)
     return r
   },

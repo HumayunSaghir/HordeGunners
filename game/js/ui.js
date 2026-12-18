@@ -188,7 +188,7 @@ const UI = {
       const rating=Number(d.stars[n-1]||0)
       const action=current?'DEPLOY ›':locked?'LOCKED':'★'.repeat(rating)+'☆'.repeat(3-rating)
       return '<button style="--inkSite:'+site.accent+'" data-sector="'+n+'" '+(locked?'disabled':current?'class="here"':'')+'>'+
-        '<b>'+String(n).padStart(2,'0')+'</b><span>'+site.name+'<small>'+site.hint+'</small></span><em>'+action+'</em></button>'
+        '<b>'+String(n).padStart(2,'0')+'</b><span>'+site.name+'<small>'+site.hint+'</small><small class="enemyLine">'+Encounters.roster[i].unit+' · '+Encounters.roster[i].boss+'</small></span><em>'+action+'</em></button>'
     }).join('')
     const score=Campaign.tourScore(tour)
     const prize=d.weaponLv<LAST_WEAPON?WEAPONS[d.weaponLv+1].name:'1,000 coins'
@@ -450,6 +450,21 @@ const UI = {
       U.$('#sqCount').textContent = n + (n === 1 ? ' gunner' : ' gunners')
       const wi = U.$('#wIcon'), wc = wi.getContext('2d'); wc.clearRect(0, 0, wi.width, wi.height); wc.drawImage(Icons.gun(WEAPONS[run.wpn].gun, wi.width, wi.height), 0, 0)
     }
+    // Keep the warning attached to a moving attacker.
+    if(!run.raid && G.phase==='waves'){
+      const spec=Encounters.roster[G.L.site]
+      for(const z of Ents.live){
+        if(z.variant<0 || z.z < -15)continue
+        if(!this.project(z.x,2.02*z.scale,z.z,cam))continue
+        const x=this._v.x,y=this._v.y
+        g.fillStyle='#10151ce6';g.beginPath();g.arc(x,y,6*s,0,Math.PI*2);g.fill()
+        g.strokeStyle=z.wind>0?'#ff472b':'#'+spec.color.toString(16).padStart(6,'0')
+        g.lineWidth=2*s;g.stroke()
+        g.fillStyle='#fff';g.font='bold '+Math.round(10*s)+'px Arial'
+        g.textAlign='center';g.textBaseline='middle'
+        g.fillText(z.wind>0?'!':z.armor?'◆':spec.unit[0],x,y)
+      }
+    }
     // Zombie health bars (only when hurt).
     g.lineWidth = 1
     for (const zb of Ents.live) {
@@ -463,6 +478,9 @@ const UI = {
     }
     // Countdown at the actual landing point, visible even through a crowded formation.
     for (const rock of Ents.rocks) {
+      // Consecutive pulses can target the same spot. Show the nearest deadline.
+      if(Ents.rocks.some(other=>other!==rock && Math.abs(other.x1-rock.x1)<1 &&
+        Math.abs(other.z1-rock.z1)<1 && other.dur-other.t<rock.dur-rock.t))continue
       if (!this.project(rock.x1,.2,rock.z1,cam)) continue
       const x = this._v.x, y = this._v.y, radius = 17*s
       g.beginPath(); g.arc(x,y,radius,0,Math.PI*2)

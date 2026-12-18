@@ -19,7 +19,7 @@ const Infected = {
           sh.uniforms.uBones=Chars.uBones
           sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
             ${SKIN_VERT}
-            attribute vec4 iC3; attribute vec4 iFx; varying float vFlash;`)
+            attribute vec3 iC0; attribute vec4 iC3; attribute vec4 iFx; varying float vFlash; varying vec3 vMark;`)
             .replace('#include <beginnormal_vertex>',`
               mat4 sk=skinAt(int(iAnim.x))*(1.-iAnim.z)+skinAt(int(iAnim.y))*iAnim.z;
               vec3 objectNormal=normalize(mat3(sk)*normal);
@@ -27,13 +27,20 @@ const Infected = {
             `).replace('#include <begin_vertex>',`
               vec3 transformed=(sk*vec4(position,1.)).xyz;
               transformed.z-=vFlash*.37*smoothstep(.8,1.65,position.y);
+              vMark=vec3(0.);
+              if(iFx.x>0.){
+                float shoulder=smoothstep(1.04,1.29,position.y)*(1.-smoothstep(1.42,1.54,position.y));
+                float veins=smoothstep(.86,1.,sin(position.y*57.+sin(position.x*31.)+position.z*17.));
+                vColor.rgb*=mix(vec3(1.),.37+1.7*iC0,.68);
+                vMark=iC0*(.14*shoulder+.26*veins*shoulder+.07)*iFx.x;
+              }
               float variation=fract(iFx.w*.38);
               vColor.rgb*=mix(vec3(.64,.72,.78),vec3(1.09,.89,.81),variation);
               vColor.rgb*=.67+.33*smoothstep(0.,.84,position.y);
               vColor.rgb=mix(vColor.rgb,vec3(.18,.014,.008),.55*iFx.y*max(0.,sin(position.y*28.+position.x*23.+iFx.w)));
             `)
-          sh.fragmentShader='varying float vFlash;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
-            'totalEmissiveRadiance+=vec3(1.,.19,.04)*vFlash;')
+          sh.fragmentShader='varying vec3 vMark; varying float vFlash;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+            'totalEmissiveRadiance+=vMark+vec3(1.,.19,.04)*vFlash;')
         }
         const g=new T.BufferGeometry(), src=model[lod], id=name+lod
         for(const [key,attr,type,n,norm] of [
@@ -111,9 +118,9 @@ const Infected = {
       const name=z.type===2||z.model===3?'warden':z.model===2?'revenant':'walker'
       const near=z.model===4||(z.type===2 && (z.scale>3||z.z>-12))||(!z.guard&&z.z>-8&&ents.q>0)
       const attacking=z.state==='attack'
-      const clip=z.dying?'death':z.guard?'zidle':attacking?'zscratch':z.limp?'limp':ZTYPES[z.type].anim
-      const t=z.dying || (attacking?z.atkT:z.animT)
-      if(z.type===0 && !z.dying && !attacking && !z.guard && z.z<cutoff && !z.flash){
+      const clip=z.dying?'death':z.wind>0?(z.variant===2||z.variant===3?'throw':'zidle'):z.guard?'zidle':attacking?'zscratch':z.limp?'limp':ZTYPES[z.type].anim
+      const t=z.dying || (z.wind>0 ? z.castTime : attacking?z.atkT:z.animT)
+      if(z.variant<0 && z.type===0 && !z.dying && !attacking && !z.guard && z.z<cutoff && !z.flash){
         const d=this.dummy
         d.scale.setScalar(z.scale/1.27)
         d.position.set(z.x,.91*z.scale,z.z)
@@ -134,7 +141,7 @@ const Infected = {
         fr[1]=fr[fr[2]>.5?1:0];fr[0]=z.prevFrame;fr[2]=mix*mix*(3-2*mix)
       }
       z.frame=fr[fr[2]>.5?1:0]
-      this.groups[name+(near?'near':'far')].push(z.x,z.y,z.z,z.yaw,z.scale,z.sx,fr,z.look,z.flash*4,0)
+      this.groups[name+(near?'near':'far')].push(z.x,z.y,z.z,z.yaw,z.scale,z.sx,fr,z.look,z.flash*4,z.variant<0?0:z.wind>0?2.5:1)
       if(!z.dying)ents.addShadow(z.x,z.z,z.scale*(z.type===2?.87:1.06))
     }
     this.rear.count=rearCount

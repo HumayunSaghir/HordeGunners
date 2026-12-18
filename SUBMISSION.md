@@ -10,7 +10,7 @@ Review build. The existing store media shows the earlier version. Hold all cover
 Defend a suspension bridge against a zombie horde. Shoot the blue targets to earn guns and supplies, shoot open explosive containers and dodge a giant’s attacks.
 
 **Full description:**
-Horde Gunners is a fast arcade squad shooter. Lead an auto-firing squad from a flooded city through a container port, a snowy pass, a refinery and a neon skyline. Slide them left and right while the horde shambles, runs and sprints toward you. Watch the edges of the screen for flanking runners. Charge Overdrive through time and kills, then trigger rapid fire. Clear every zombie on the bridge to draw out the giant boss, then dodge the debris it throws.
+Horde Gunners is a fast arcade squad shooter. Lead an auto-firing squad from a flooded city through a container port, a snowy pass, a refinery and a neon skyline. Slide them left and right while the horde shambles, runs and sprints toward you. Watch for lunging runners, armored Breakers, ice spitters, explosive carriers and Shifters that dodge across lanes. Each district has its own boss. Watch the landing circles for rebounds, ice volleys and delayed eruptions. Charge Overdrive through time and kills, then trigger rapid fire. Clear every zombie on the bridge to draw out the giant boss, then dodge the debris it throws.
 
 Land 20 shots on the blue target to unlock the AK-47 from the starting rifle. Keep shooting targets for reinforcements, fire rate upgrades and healing. Shoot the numbered red containers on the right to unleash a blast or upgrade your weapons.
 
