@@ -41,13 +41,34 @@ async function test(){
       }
       if(Game.run.wpn!==3 || Game.aliveCount()!==9)throw Error('Reward cycle incomplete')
       Game.start(1)
+      for(const n of [1,3,12,30]){
+        Game.start(n)
+        if(Ents.boss || Game.L.ev.some(e=>e.giant||e.type===2))throw Error('Premature boss')
+        Game.ev=Game.L.ev.length
+        Game.t=Game.L.dur-.025
+        Game.step(1/60)
+        if(Ents.boss)throw Error('Early encounter')
+        Game.step(1/60)
+        if(!Ents.boss || Game.phase!=='boss')throw Error('Missing final boss')
+      }
+      Game.start(1)
+      Game.step(1/60)
+      Ents.clearZombies()
+      const c=Ents.crates[0],z=c.z-2.9
+      const victims=[1,6,11].map(d=>Ents.spawnZombie(0,c.x,z-d,1))
+      Game.openCrate(c)
+      Game.updateBlasts(.05)
+      if(victims[0].alive || !victims[1].alive || victims[0].pushZ>=0)throw Error('Blast origin or impulse')
+      Game.updateBlasts(.28)
+      if(victims[1].alive || !victims[2].alive || Game.run.blasts.length)throw Error('Blast falloff')
+      Game.start(1)
       Save.d.tut=15
       UI.hint(null)
       Game.draw(.016)
       return results
     })
     console.log(info)
-    assert.deepEqual(info,{squad:8,crowd:151,giant:true,hits:268,noShots:true,before:true,ak:true,rail:1,cargo:1})
+    assert.deepEqual(info,{squad:8,crowd:150,giant:false,hits:268,noShots:true,before:true,ak:true,rail:1,cargo:1})
     for(const [width,height] of [[410,581],[390,844],[1024,768]]){
       await p.setViewportSize({width,height})
       await p.evaluate(()=>{Game.start(1);for(let i=0;i<12;i++)Game.step(1/60);Game.draw(.016)})

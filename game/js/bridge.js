@@ -13,7 +13,7 @@ const Infected = {
       const normalMap=loader.load(model.normal)
       normalMap.flipY=false
       for(const lod of ['near','far']){
-        const base={map,vertexColors:true,side:T.DoubleSide}
+        const base={map:lod==='near'?map:null,vertexColors:true,side:T.DoubleSide}
         const mat=lod==='near'?new T.MeshStandardMaterial({...base,normalMap,normalScale:new T.Vector2(.84,.84),roughness:.69}):new T.MeshLambertMaterial(base)
         mat.onBeforeCompile=sh=>{
           sh.uniforms.uBones=Chars.uBones
@@ -40,7 +40,7 @@ const Infected = {
           ['pos','position',Float32Array,3],['uv','uv',Float32Array,2],['si','aBone',Uint8Array,4],
           ['sw','aW',Uint8Array,4,true],['nrm','normal',Int8Array,3,true],
         ])g.setAttribute(attr,new T.BufferAttribute(new type(b64buf(src[key])),n,norm))
-        g.setAttribute('color',new T.BufferAttribute(new Uint8Array(g.attributes.position.count*3).fill(255),3,true))
+        g.setAttribute('color',new T.BufferAttribute(src.col?new Uint8Array(b64buf(src.col)):new Uint8Array(g.attributes.position.count*3).fill(255),3,true))
         g.setIndex(new T.BufferAttribute(new Uint16Array(b64buf(src.idx)),1))
         Chars.geos[id]=g
         this.groups[id]=new Crowd(scene,id,320,mat,null)
@@ -57,12 +57,12 @@ const Infected = {
     field.material.onBeforeCompile=sh=>{
       sh.uniforms.tick=tick;sh.uniforms.travel=travel
       sh.vertexShader='uniform float tick,travel; attribute float offset;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
-        vMapUv.x=(vMapUv.x+mod(floor(tick+offset),16.))/16.;
-        vMapUv.y=.5+vMapUv.y/2.-step(8.,offset)*.5;`)
+        vMapUv.x=(vMapUv.x+mod(floor(tick*(.91+.18*fract(offset))+offset),16.))/16.;
+        vMapUv.y=.75+vMapUv.y*.25-floor(offset/16.)*.25;`)
         .replace('#include <begin_vertex>',`
           vec3 transformed=position;
           float z=instanceMatrix[3].z;
-          float dz=-24.-mod(-24.-z-travel,40.)-z;
+          float dz=-24.-mod(-24.-z-travel*(.91+.18*fract(offset)),40.)-z;
           transformed.z+=dz/instanceMatrix[2].z;
         `)
     }
@@ -70,7 +70,7 @@ const Infected = {
     for(let i=0;i<680;i++){
       d.position.set(-4.95+i%15*.77+wr(-.24,.24),1.02,-29-Math.floor(i/15)*.88+wr(-.42,.42))
       d.scale.setScalar(wr(.93,1.14));d.updateMatrix()
-      field.setMatrixAt(i,d.matrix);offsets.push(WR()*16)
+      field.setMatrixAt(i,d.matrix);offsets.push(WR()*48)
       field.setColorAt(i,new T.Color().setHSL(WR(),.13,wr(.52,.88)))
     }
     geo.setAttribute('offset',new T.InstancedBufferAttribute(new Float32Array(offsets),1))
@@ -86,7 +86,7 @@ const Infected = {
     rearMat.onBeforeCompile=sh=>{
       sh.vertexShader='attribute float phase;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
         vMapUv.x=(vMapUv.x+mod(floor(phase),16.))/16.;
-        vMapUv.y=.5+vMapUv.y/2.-step(16.,phase)*.5;`)
+        vMapUv.y=.75+vMapUv.y*.25-floor(phase/16.)*.25;`)
     }
     this.rear=new T.InstancedMesh(rearGeo,rearMat,210)
     this.rear.frustumCulled=false
@@ -98,7 +98,7 @@ const Infected = {
   },
   render(ents){
     const menu=Game.state==='menu', time=menu?Game.clock:Game.t||0
-    this.tick.value=time*11
+    this.tick.value=time*13.5
     this.travel.value=time*1.21
     this.field.visible=menu||(Game.phase==='waves' && !Game.run?.raid)
     this.field.material.opacity=menu?1:U.clamp(((Game.L?.dur||0)-time)/3,0,1)
@@ -108,7 +108,7 @@ const Infected = {
     let rearCount=0
     const cutoff=Input.touchUI||ents.q===0?-15:-19
     for(const list of [ents.live,ents.dying]) for(const z of list){
-      const name=z.type===2?'warden':z.model===2?'revenant':'walker'
+      const name=z.type===2||z.model===3?'warden':z.model===2?'revenant':'walker'
       const near=z.model===4||(z.type===2 && (z.scale>3||z.z>-12))||(!z.guard&&z.z>-8&&ents.q>0)
       const attacking=z.state==='attack'
       const clip=z.dying?'death':z.guard?'zidle':attacking?'zscratch':z.limp?'limp':ZTYPES[z.type].anim
@@ -119,13 +119,21 @@ const Infected = {
         d.position.set(z.x,.91*z.scale,z.z)
         d.updateMatrix()
         this.rear.setMatrixAt(rearCount,d.matrix)
-        this.phase.array[rearCount++]=(name==='revenant'?16:0)+16*((t/Chars.clips.zwalk.dur)%1)
+        this.phase.array[rearCount++]=(name==='warden'?32:name==='revenant'?16:0)+16*((t/Chars.clips.shamble.dur)%1)
         continue
       }
       Chars.sample(clip,t,fr)
-      if(z.dying && z.dying<.16 && z.frame>=0){
-        fr[1]=fr[0];fr[0]=z.frame;fr[2]=z.dying/.16
-      }else z.frame=fr[fr[2]>.5?1:0]
+      // Blend into attacks and falls from the last pose actually displayed.
+      if(z.clip!==clip){
+        z.prevFrame=z.frame
+        z.clip=clip
+        z.changeAt=time
+      }
+      const mix=(time-z.changeAt)/.15
+      if(z.prevFrame>=0 && mix>=0 && mix<1){
+        fr[1]=fr[fr[2]>.5?1:0];fr[0]=z.prevFrame;fr[2]=mix*mix*(3-2*mix)
+      }
+      z.frame=fr[fr[2]>.5?1:0]
       this.groups[name+(near?'near':'far')].push(z.x,z.y,z.z,z.yaw,z.scale,z.sx,fr,z.look,z.flash*4,0)
       if(!z.dying)ents.addShadow(z.x,z.z,z.scale*(z.type===2?.87:1.06))
     }

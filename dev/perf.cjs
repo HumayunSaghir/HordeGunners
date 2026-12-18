@@ -1,4 +1,4 @@
-// Frame-time measurement on the real GPU during a busy level (bot playing, big squad, automatic shotgun).
+// Frame-time measurement on the real GPU during a busy level (bot playing, big squad, automatic rifle).
 // node dev/perf.cjs [desktop|phone] [level] [seconds]   phone = 390x844 touch, DPR 2.75, CPU throttled 2x
 const { launch, watch, ready, url, BOT } = require('./lib.cjs')
 const [mode = 'desktop', level = '8', secs = '20'] = process.argv.slice(2)
@@ -10,6 +10,10 @@ const [mode = 'desktop', level = '8', secs = '20'] = process.argv.slice(2)
   await p.addInitScript(() => { try { localStorage.setItem('hordegunners_v1', JSON.stringify({ tut: 15, squad: 6, weaponLv: +(new URLSearchParams(location.search).get('w') || 4), dmgLv: 8, rateLv: 6 })) } catch (e) { } })
   if (phone) { const s = await ctx.newCDPSession(p); await s.send('Emulation.setCPUThrottlingRate', { rate: 2 }) }
   await p.goto(url() + '?w=' + (process.env.WPN || 4)); await ready(p)
+  console.log('Renderer',await p.evaluate(()=>{
+    const gl=Game.renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+    return gl.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:gl.RENDERER)
+  }))
   await p.evaluate(BOT)
   await p.evaluate(l => Game.start(+l), level)
   if (process.env.EVAL) await p.evaluate(process.env.EVAL)

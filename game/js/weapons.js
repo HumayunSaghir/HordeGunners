@@ -3,20 +3,34 @@
 // zombies through a grid of z-buckets. Crossing a gate multiplies them.
 'use strict'
 
-// gun = model key (assets-guns.js), snd = recording key (assets-sfx.js). Real-world models, generic names.
-// life = effective range / bullet speed: pistol 30 m, SMG 28, AK 34, M4 35, shotgun 17, sniper 50, MG 36, bullpup 39, auto 24, heavy 60.
+// Name, mesh, seconds per round, damage, cone half-angle, muzzle speed, penetration, pitch.
 const WEAPONS = [
-  { name: 'Pistol', gun: 'pistol', snd: 'pistol', rate: 0.40, dmg: 1.0, n: 1, spread: 0.02, speed: 48, life: 0.625, pierce: 0, knock: 0.22, color: 0xffbf32, len: 2.15, recoil: 0.5, shell: 1 },
-  { name: 'SMG', gun: 'smg', snd: 'smg', rate: 0.12, dmg: 0.55, n: 1, spread: 0.07, speed: 50, life: 0.560, pierce: 0, knock: 0.12, color: 0xffd060, len: 1.3, recoil: 0.35, shell: 1 },
-  { name: 'AK-47', gun: 'ak47', snd: 'ak47', rate: 0.16, dmg: 1.3, n: 1, spread: 0.04, speed: 60, life: 0.567, pierce: 0, knock: 0.3, color: 0xffc070, len: 2.0, recoil: 0.7, shell: 1 },
-  { name: 'M4 Carbine', gun: 'm4', snd: 'm4', rate: 0.11, dmg: 1.15, n: 1, spread: 0.03, speed: 64, life: 0.547, pierce: 0, knock: 0.26, color: 0xfff0b0, len: 2.0, recoil: 0.5, shell: 1 },
-  { name: 'Pump Shotgun', gun: 'shotgun', snd: 'shotgun', rate: 0.62, dmg: 1.05, n: 6, spread: 0.36, speed: 44, life: 0.386, pierce: 0, knock: 0.6, color: 0xffb070, len: 1.0, recoil: 1.2, shell: 2 },
-  { name: 'Sniper Rifle', gun: 'sniper', snd: 'sniper', rate: 0.7, dmg: 7, n: 1, spread: 0.004, speed: 110, life: 0.455, pierce: 4, knock: 0.7, color: 0x9ff6ff, len: 4.5, recoil: 1.4, shell: 1 },
-  { name: 'Machine Gun', gun: 'lmg', snd: 'lmg', rate: 0.07, dmg: 0.95, n: 1, spread: 0.06, speed: 62, life: 0.581, pierce: 0, knock: 0.25, color: 0xffd070, len: 2.0, recoil: 0.4, shell: 1 },
-  { name: 'Bullpup', gun: 'bullpup', snd: 'm4', pitch: 1.15, rate: .092, dmg: 1.48, n: 1, spread: .017, speed: 80, life: .49, pierce: 1, knock: .26, color: 0xffec94, len: 2.6, recoil: .48, shell: 1 },
-  { name: 'Auto-12', gun: 'auto12', snd: 'shotgun', pitch: 1.18, rate: .32, dmg: 1.18, n: 6, spread: .26, speed: 60, life: .4, pierce: 1, knock: .45, color: 0xffac65, len: 1.4, recoil: .94, shell: 2 },
-  { name: 'Heavy .50', gun: 'heavy', snd: 'sniper', pitch: .76, rate: .42, dmg: 12.5, n: 1, spread: .006, speed: 125, life: .48, pierce: 5, knock: .87, color: 0xb8faff, len: 5.1, recoil: 1.45, shell: 1 },
-]
+  ['AR-01', 'ar01', .153, .87, .046, 53, 0, 1.08],
+  ['AR-02', 'ar02', .133, .94, .039, 57, 0, .96],
+  ['AK-47', 'ak47', .140, 1.30, .040, 60, 0, 1],
+  ['M4 Carbine','m4',.110,1.15,.030,64,0,1],
+  ['Kite BP','ar05',.096,1.12,.036,61,0,1.13],
+  ['AR-6 Forge','ar06',.130,1.66,.025,68,0,.89],
+  ['AR-7 Viper','ar07',.087,1.20,.038,63,0,1.09],
+  ['Lynx BP','ar08',.098,1.46,.024,69,0,1.03],
+  ['AR-9 Wolf','ar09',.112,1.80,.030,72,0,.92],
+  ['Talon BP','ar10',.080,1.38,.035,67,0,1.16],
+  ['AR-11 Hawk','ar11',.095,1.76,.018,78,0,1.04],
+  ['AR-12 Ram','ar12',.118,2.37,.022,80,0,.86],
+  ['Kite S','ar13',.088,1.83,.021,74,1,.91],
+  ['AK-47 R','ar14',.104,2.30,.027,78,1,.95],
+  ['M4 Strike','ar15',.079,1.87,.020,84,1,1.14],
+  ['Wolf S','ar16',.099,2.51,.022,81,1,.87],
+  ['Talon XR','ar17',.072,1.96,.027,80,1,1.12],
+  ['Hawk S','ar18',.089,2.61,.014,90,1,.93],
+  ['Ram XR','ar19',.106,3.32,.018,89,2,.84],
+  ['AR-20 Apex','ar20',.074,2.54,.016,94,2,1.05]
+].map(([name,gun,rate,dmg,spread,speed,pierce,pitch],i)=>({
+  name,gun,rate,dmg,spread,speed,pierce,pitch,n:1,shell:1,
+  snd:[1,2,5,8,11,13,15,18].includes(i)?'ak47':'m4',
+  life:(30+i*.5)/speed,knock:.10+dmg*.055,recoil:.31+dmg*.15,
+  color:pierce?0xffedaa:0xffc451,len:1.7+speed*.007
+}))
 const LAST_WEAPON = WEAPONS.length - 1
 
 // Zombies sorted into z-buckets once per step, so each bullet only tests its neighbours.
@@ -86,11 +100,9 @@ const Bullets = {
     // Aim the left flank at the actual target. Keep the inside flank fighting.
     if(Game.run.supply && !Game.run.railLock && Game.squadX < -3.2 && mx < -3.5)
       aim=Math.atan2(-5.84-mx,mz+4.77)
-    for (let k = 0; k < W.n; k++) {
-      const a = (Game.squadX>2.65 && Ents.crates.length ? 0 : aim) + (W.n > 1 ? (k / (W.n - 1) - 0.5) * W.spread + U.rand(-0.02, 0.02) : U.rand(-W.spread, W.spread))
-      const sp = W.speed
-      this.spawn(mx, my, mz, Math.sin(a) * sp, -Math.cos(a) * sp, W.life, W.dmg * dmgMul, W.pierce + (Game.run.raid || !Game.run.boost ? 0 : 1), wi, 0)
-    }
+    const a = (Game.squadX>2.65 && Ents.crates.length ? 0 : aim) + U.rand(-W.spread,W.spread)
+    this.spawn(mx,my,mz,Math.sin(a)*W.speed,-Math.cos(a)*W.speed,W.life,W.dmg*dmgMul,
+      W.pierce + (Game.run.raid || !Game.run.boost ? 0 : 1),wi,0)
     FX.muzzle(mx, my, mz, wi); if (W.shell) FX.shell(s.x - 0.25, my - 0.15, s.z - 0.4, W.shell)
     s.recoil = W.recoil; s.shootT = 0
   },
@@ -127,8 +139,12 @@ const Bullets = {
       // Crates block bullets.
       let dead = false
       for (const c of Ents.crates) {
-        if (!c.alive || segHit(x0, z0, x1, z1, c.x, c.z, c.r) < 0) continue
-        G.hitCrate(c, B.w[i] === 9 ? 5 : B.w[i] === 5 ? 3 : 1, x1, z1)
+        // The labelled wall is the front plane, not the centre of a collision sphere.
+        if(!c.alive || c.fade || z1>c.z || z0<c.z-5.88)continue
+        const t=U.clamp((z0-c.z)/(z0-z1),0,1)
+        const x=x0+(x1-x0)*t
+        if(Math.abs(x-c.x)>c.r && Math.abs(x1-c.x)>c.r)continue
+        G.hitCrate(c,1,x,z0+(z1-z0)*t)
         dead = true; break
       }
       if (dead) { B.kill(k); continue }
@@ -185,7 +201,7 @@ const Bullets = {
     for (let k = 0; k < B.n; k++) {
       const i = B.list[k], w = B.w[i]
       const W = WEAPONS[w], sp = Math.hypot(B.vx[i], B.vz[i]) || 1, dx = B.vx[i] / sp, dz = B.vz[i] / sp
-      const len = Math.min(W.len, B.age[i] * sp + 0.05), th = w === 5 ? 0.085 : 0.065, o = m * 16
+      const len = Math.min(W.len, B.age[i] * sp + 0.05), th = W.pierce ? .073 : .06, o = m * 16
       e[o] = dz * th; e[o + 1] = 0; e[o + 2] = -dx * th; e[o + 3] = 0
       e[o + 4] = 0; e[o + 5] = th; e[o + 6] = 0; e[o + 7] = 0
       e[o + 8] = dx * len; e[o + 9] = 0; e[o + 10] = dz * len; e[o + 11] = 0

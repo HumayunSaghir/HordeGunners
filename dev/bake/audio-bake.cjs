@@ -10,13 +10,8 @@ const SRC = path.join(__dirname, '..', '..', 'assets-src')
 // [file, onset seconds, length seconds, gain] — onsets found with dev/bake/shots-analyze.cjs.
 // Automatic weapons use the last shot of a burst so the shot keeps its natural tail.
 const SHOTS = {
-  pistol: [['sfx/pistol_1911_a34.wav', 1.54, 0.55], ['sfx/pistol_1911_a42.wav', 0.94, 0.55], ['sfx/pistol_1911_a34.wav', 6.65, 0.55]],
-  smg: [['sfx/smg_m45_g24.wav', 1.0, 0.42], ['sfx/smg_ppsh_p34.wav', 0.81, 0.42], ['sfx/smg_ppsh_p22.wav', 1.15, 0.42]],
   ak47: [['sfx/ak47_c27.wav', 1.10, 0.5], ['sfx/ak47_c29.wav', 1.25, 0.5], ['sfx/ak47_c31.wav', 0.44, 0.5], ['sfx/ak47_c31.wav', 4.50, 0.5]],
   m4: [['sfx/ar15_d24.wav', 0.55, 0.5], ['sfx/ar15_d24.wav', 3.91, 0.5], ['sfx/ar15_d32.wav', 0.70, 0.5], ['sfx/ar15_d32.wav', 5.65, 0.5]],
-  shotgun: [['sfx/shotgun_mossberg_n26.wav', 0.79, 1.1], ['sfx/shotgun_mossberg_n26.wav', 4.57, 1.1], ['sfx/shotgun_mossberg_n30.wav', 1.70, 1.1]],
-  sniper: [['sfx/sniper_savage_t17.wav', 0.86, 1.2], ['sfx/sniper_tikka_w24.wav', 0.75, 1.2], ['sfx/sniper_tikka_w24.wav', 5.38, 1.2]],
-  lmg: [['sfx/lmg_sks_u19.wav', 2.61, 0.5], ['sfx/lmg_sks_u19.wav', 8.02, 0.5], ['sfx/lmg_sks_u19.wav', 12.78, 0.5]],
 }
 // [file, trim start, trim end (s from the end), crossfade seconds for a seamless loop]
 const MUSIC = {

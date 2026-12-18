@@ -14,12 +14,12 @@ const assert=require('node:assert/strict')
        const weights=new Uint8Array(b64buf(model[key].sw))
        for(let i=0;i<weights.length;i+=4)if(weights[i]+weights[i+1]+weights[i+2]+weights[i+3]!==255)throw Error('Unnormalized skin weights')
      }
-     Save.d.coins=100000
+     Save.d.coins=1000000
      const guns=new Set()
      for(const [id,w] of WEAPONS.entries()){
        if(id && !Game.buy('weapon'))throw Error('Purchase '+id)
        Game.start(1)
-       if(Game.run.wpn!==id || !ASSET_SFX[w.snd] || guns.has(w.gun))throw Error(w.name)
+       if(w.n!==1 || w.rate>.16 || !['ak47','m4'].includes(w.snd) || Game.run.wpn!==id || !ASSET_SFX[w.snd] || guns.has(w.gun))throw Error(w.name)
        guns.add(w.gun)
        Game.step(.016)
        Game.draw(.016)
@@ -32,9 +32,9 @@ const assert=require('node:assert/strict')
      if(!Sound.bridgeBed)throw Error('Missing ambience')
      return WEAPONS.map(w=>w.name)
    })
-   assert.equal(names.length,10)
+   assert.equal(names.length,20)
    await p.reload();await ready(p)
-   assert.equal(await p.evaluate(()=>Save.d.weaponLv),9)
+   assert.equal(await p.evaluate(()=>Save.d.weaponLv),19)
    assert.deepEqual(errors,[])
    console.log('PASS rig weights, ambience, purchase, fire, reload',names)
  }finally{await b.close()}

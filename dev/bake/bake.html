@@ -182,8 +182,8 @@ function b64(ta) { const u = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLen
 pack('soldier', merge([simplify(maleBody,5200), ...gearMale()]))
 
 // Animations: bone matrices in model space, per frame.
-const CLIPS = { zwalk: ['Zombie_Walk_Fwd_Loop', 1], zrun: ['Jog_Fwd_Loop', 1], zsprint: ['Sprint_Loop', 1], zscratch: ['Zombie_Scratch', 1], zidle: ['Zombie_Idle_Loop', 1], death: ['Death01', 0], hit: ['Hit_Chest', 0],
-  knock: ['Hit_Knockback', 0], throw: ['OverhandThrow', 0], aim: ['Pistol_Aim_Neutral', 1], shoot: ['Pistol_Shoot', 0], idle: ['Idle_Loop', 1], limp: ['Zombie_Walk_Fwd_Loop', 1], strafe: ['Pistol_Aim_Neutral', 1], punch: ['Punch_Cross', 0] }
+const CLIPS = { shamble: ['Walk_Loop',1], zwalk: ['Zombie_Walk_Fwd_Loop', 1], zrun: ['Jog_Fwd_Loop', 1], zsprint: ['Sprint_Loop', 1], zscratch: ['Zombie_Scratch', 1], zidle: ['Zombie_Idle_Loop', 1], death: ['Death01', 0], hit: ['Hit_Chest', 0],
+  knock: ['Hit_Knockback', 0], throw: ['OverhandThrow', 0], aim: ['Pistol_Aim_Neutral', 1], shoot: ['Pistol_Shoot', 0], idle: ['Idle_Loop', 1], limp: ['Walk_Loop', 1], strafe: ['Pistol_Aim_Neutral', 1], punch: ['Punch_Cross', 0] }
 const rig = male.scene, mixer = new THREE.AnimationMixer(rig)
 const bones = KEEP.map(n => bodyMale.skeleton.bones.find(b => b.name === n))
 const inv = KEEP.map(n => bodyMale.skeleton.boneInverses[bodyMale.skeleton.bones.findIndex(b => b.name === n)])
@@ -211,17 +211,39 @@ for (const [key, [clipName, loop]] of Object.entries(CLIPS)) {
       for(let i=index;i<=end;i++)offsets[i].multiply(move)
     }
     const wave=Math.sin(phase), snap=Math.pow(Math.max(0, Math.sin(phase*2)),8)
-    if (['zrun','zsprint','zwalk','limp','zidle'].includes(key)){
-      const run=key==='zrun'||key==='zsprint', limp=key==='limp', idle=key==='zidle'
-      turn(2,14,run?.32+.08*wave:.09+.08*snap,.12*wave,limp?-.22+.12*wave:.06*wave)
-      turn(5,6,run?-.42:idle?-.86+.11*snap:-.93+.14*snap,.15*Math.sin(phase*2),limp?.22:.10*Math.cos(phase))
+    // Preserve the source walk's heel strikes. Put the asymmetry in the upper body.
+    if(key==='shamble'||key==='limp'){
+      const drag=key==='limp', roll=drag?.105:-.045
+      turn(2,14,.16+.026*Math.cos(phase*2),.046*wave,roll+.031*wave)
+      turn(4,14,.12+.04*wave,-.06*wave,0)
+      turn(5,6,-.29+.048*Math.cos(phase*2),.09*Math.sin(phase+.8),-roll*.67)
+      turn(8,10,drag?-.46:-.79+.16*wave,.08,.09)
+      turn(9,10,-.17+.08*wave,0,0)
+      turn(12,14,drag?-.89+.14*wave:-.39,-.09,-.09)
+      turn(13,14,-.20-.09*wave,0,0)
+      // Pronate the forearms along their animated axes, then let the wrists droop.
+      for(const [fore,hand,sign] of [[9,10,1],[13,14,-1]]){
+        const at=i=>new THREE.Vector3().setFromMatrixPosition(bones[i].matrixWorld).applyMatrix4(bindInv)
+        const p=at(fore),axis=at(hand).sub(p).normalize()
+        const twist=angle=>new THREE.Matrix4().makeTranslation(p.x,p.y,p.z)
+          .multiply(new THREE.Matrix4().makeRotationAxis(axis,sign*angle))
+          .multiply(new THREE.Matrix4().makeTranslation(-p.x,-p.y,-p.z))
+        offsets[fore].multiply(twist(1.28))
+        offsets[hand].multiply(twist(2.12))
+        turn(hand,hand,-.23,0,0)
+      }
+    }
+    if (['zrun','zsprint','zwalk','zidle'].includes(key)){
+      const run=key==='zrun'||key==='zsprint', idle=key==='zidle'
+      turn(2,14,run?.32+.08*wave:.09+.08*snap,.12*wave,.06*wave)
+      turn(5,6,run?-.42:idle?-.86+.11*snap:-.93+.14*snap,.15*Math.sin(phase*2),.10*Math.cos(phase))
       if(run){
         turn(8,10,-.55+.3*wave,0,.18)
         turn(12,14,.16,.12,-.29)
         turn(13,14,.51,0,0)
       }else if(!idle){
         turn(8,10,.25+.12*wave,0,.09)
-        turn(12,14,limp?.72:-.18+.12*wave,0,-.18)
+        turn(12,14,-.18+.12*wave,0,-.18)
       }
     }
     if(key==='strafe'){

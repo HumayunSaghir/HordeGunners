@@ -6,7 +6,7 @@
 // Zombie types. hp is the level-1 value; it grows by about 12% per level.
 // nat = the ground speed of the animation at scale 1, so feet do not slide.
 const ZTYPES = [
-  { name: 'Walker', hp: 4, speed: 1.75, dmg: 8, atk: 1.1, coin: 1, r: 0.48, scale: 1.18, sx: 1, anim: 'zwalk', nat: 0.88, steer: 1.4 },
+  { name: 'Walker', hp: 4, speed: 1.75, dmg: 8, atk: 1.1, coin: 1, r: 0.48, scale: 1.18, sx: 1, anim: 'shamble', nat: 1.29, steer: 1.4 },
   { name: 'Runner', hp: 2.4, speed: 3.5, dmg: 6, atk: 0.95, coin: 1, r: 0.44, scale: 1.1, sx: 1, anim: 'zrun', nat: 3.0, steer: 2.4 },
   { name: 'Brute', hp: 30, speed: 1.25, dmg: 22, atk: 1.5, coin: 5, r: 0.95, scale: 1.75, sx: 1.04, anim: 'zwalk', nat: 0.88, steer: 0.9 },
   { name: 'Sprinter', hp: 3.2, speed: 5.4, dmg: 7, atk: 0.85, coin: 2, r: 0.44, scale: 1.08, sx: 1, anim: 'zsprint', nat: 5.6, steer: 3.2 },
@@ -79,13 +79,13 @@ const Ents = {
     let zb = null
     for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
     if (!zb) return null
-    zb.entry = 0; zb.inSwing = false; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
+    zb.pushX=zb.pushZ=0; zb.clip=null; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
-    zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx
+    zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx * U.rand(.93,1.06)
     zb.acc = 0; zb.numT = 0; zb.steer = t.steer
     zb.state = 'walk'; zb.animT = Math.random() * 3; zb.atkT = 0; zb.target = null; zb.hitDone = false; zb.y = 0; zb.groanT = U.rand(1, 6)
     // Model and look.
-    zb.model = type === 2 ? 3 : type === 1 || type === 3 ? 1 : Math.random()<.5 ? 0 : 2
+    zb.model = type === 2 ? 3 : type === 1 || type === 3 ? 1 : U.pick([0,0,2,3])
     const L = zb.look, setc = (a, hex) => { _lc.set(hex); a[0] = _lc.r; a[1] = _lc.g; a[2] = _lc.b }
     setc(L.c0, type === 2 ? 0x504638 : U.pick(ZSHIRT))
     setc(L.c1, U.pick(ZPANTS))
@@ -115,9 +115,16 @@ const Ents = {
 
   // Writes every zombie (alive and falling) into its crowd.
   renderZombies() { Infected.render(this) },
+  impulseStep(z,h){
+    if(!z.pushX && !z.pushZ)return
+    const decay=Math.exp(-6*h),step=(1-decay)/6
+    z.x+=z.pushX*step;z.z+=z.pushZ*step
+    z.pushX*=decay;z.pushZ*=decay
+  },
   updateDying(h) {
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const zb = this.dying[i]
+      this.impulseStep(zb,h)
       zb.dying += h
       zb.animT += h * (1.06 + .12*(zb.id%4))
       zb.z -= h * Math.max(0,1-zb.dying*3) * (zb.type === 2 ? .7 : 2.1)
@@ -159,7 +166,6 @@ const Ents = {
       else if (s.hurtT > 0) { key = 'hit'; t = (0.3 - s.hurtT) * 1.4 }
       else if (s.pose !== 'aim') key = s.pose
       else if (s.striding) { key = 'strafe'; t = s.stride }
-      else if (wpn === 0 && s.shootT < 0.35) { key = 'shoot'; t = s.shootT }
       Chars.sample(key, t, fr)
       const y = !s.alive && s.dieT > 1.4 ? -(s.dieT - 1.4) * 0.8 : 0
       const dance = s.alive && s.pose === 'dance'

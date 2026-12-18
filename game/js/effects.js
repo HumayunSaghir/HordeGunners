@@ -3,7 +3,7 @@
 // Everything is pooled in fixed typed arrays: nothing is allocated per frame.
 'use strict'
 const PKEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'life', 'max', 's0', 's1', 'r0', 'g0', 'b0', 'r1', 'g1', 'b1', 'grav', 'drag', 'a0']
-const DKEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'rx', 'ry', 'rz', 'wx', 'wy', 'life', 'max', 's']
+const DKEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'rx', 'ry', 'rz', 'wx', 'wy', 'life', 'max', 's', 'plate']
 const AKEYS = ['position', 'tint', 'size']
 
 const PT_VS = `attribute float size; attribute vec4 tint; varying vec4 vC; uniform float uScale;
@@ -11,8 +11,33 @@ void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = proj
 gl_PointSize = min(size * uScale / max(-mv.z, 0.5), 256.0); vC = tint; }`
 const GLOW_FS = `varying vec4 vC; void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c, c) * 4.0;
 float a = max(1.0 - d, 0.0); a *= a; gl_FragColor = vec4(vC.rgb * a * vC.a, 1.0); }`
-const SMOKE_FS = `varying vec4 vC; void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c, c) * 4.0;
-float a = max(1.0 - d, 0.0); gl_FragColor = vec4(vC.rgb, a * a * vC.a); }`
+const SMOKE_FS = `varying vec4 vC; uniform sampler2D uCloud;
+void main(){
+  vec2 p=gl_PointCoord;
+  float n=texture2D(uCloud,p).r;
+  float edge=length(p-.5)*2.;
+  float density=smoothstep(.0,.65,1.-edge+(n-.5)*.68)*(1.-smoothstep(.78,1.,edge));
+  gl_FragColor=vec4(vC.rgb*(.62+n*.89),density*vC.a*(.26+.71*n));
+}`
+
+// Bake five scales of noise once. Each smoke particle needs just one texture sample.
+function smokeTexture(){
+  const random=U.rng(1583),size=128,field=new Float32Array(size*size)
+  for(let n=4;n<=64;n*=2){
+    const grid=Float32Array.from({length:n*n},random)
+    const at=(x,y)=>grid[(y%n)*n+x%n]
+    for(let j=0;j<size*size;j++){
+      const u=(j%size)*n/size,v=Math.floor(j/size)*n/size
+      const x=Math.floor(u),y=Math.floor(v)
+      const a=U.lerp(at(x,y),at(x+1,y),u-x),b=U.lerp(at(x,y+1),at(x+1,y+1),u-x)
+      field[j]+=(U.lerp(a,b,v-y)-.5)*Math.pow(4/n,.47)
+    }
+  }
+  const pixels=Uint8Array.from(field,x=>255*U.clamp(.5+x*.78,0,1))
+  const tex=new T.DataTexture(pixels,size,size,T.RedFormat)
+  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+  return tex
+}
 
 function makeParticles(cap, fs, blending) {
   const P = { cap, n: 0 }
@@ -37,9 +62,12 @@ const FX = {
     this.glow = makeParticles(this.glowCap, GLOW_FS, T.AdditiveBlending)
     this.glow.points.renderOrder = 6
     this.smoke = makeParticles(lo ? 160 : 320, SMOKE_FS, T.NormalBlending)
+    this.smoke.mat.uniforms.uCloud={value:smokeTexture()}
     this.smoke.points.renderOrder = 4
     scene.add(this.smoke.points); scene.add(this.glow.points)
     this.systems = [this.glow, this.smoke]
+    this.flashLight=new T.PointLight(0xff913c,0,11,1.7)
+    scene.add(this.flashLight)
     // Debris chunks.
     this.debCap = lo ? 160 : 320
     const D = this.deb = { n: 0 }
@@ -63,7 +91,7 @@ const FX = {
       this.rings.push({ m, dot, used: false, t: 0 })
     }
   },
-  reset() { this.glow.n = 0; this.smoke.n = 0; this.deb.n = 0; this.shake = 0; for (const r of this.rings) this.unmark(r) },
+  reset() { this.flashLight.intensity=0;this.glow.n = 0; this.smoke.n = 0; this.deb.n = 0; this.shake = 0; for (const r of this.rings) this.unmark(r) },
 
   // ---- emitters ----
   add(P, x, y, z, vx, vy, vz, life, s0, s1, c0, c1, grav, drag, a0) {
@@ -80,6 +108,7 @@ const FX = {
     const D = this.deb
     for (let k = 0; k < n && D.n < this.debCap; k++) {
       const i = D.n++, a = Math.random() * 6.283, s = speed * U.rand(0.4, 1)
+      D.plate[i]=0
       D.x[i] = x; D.y[i] = y; D.z[i] = z
       D.vx[i] = Math.cos(a) * s; D.vz[i] = Math.sin(a) * s - speed * 0.3; D.vy[i] = U.rand(2, 5.5) * (speed / 4)
       D.rx[i] = Math.random() * 6; D.ry[i] = Math.random() * 6; D.rz[i] = 0; D.wx[i] = U.rand(-12, 12); D.wy[i] = U.rand(-12, 12)
@@ -90,17 +119,17 @@ const FX = {
   },
   // Muzzle flash sized by the gun: a hot core, a forward star and a wisp of smoke.
   muzzle(x, y, z, w) {
-    const G = this.glow, k = [0.8, 0.85, 1.1, 1.0, 1.5, 1.6, 1.15, 1.08, 1.45, 1.85][w] || 1
+    const G = this.glow, k = WEAPONS[w].recoil + .49
     this.add(G, x, y, z - 0.05, 0, 0, -2, 0.05, 1.0 * k, 0.3, 0xfff6d0, 0xffa040)
     this.add(G, x, y, z - 0.3 * k, U.rand(-0.6, 0.6), U.rand(-0.3, 0.6), -9, 0.07, 0.5 * k, 0.1, 0xffd070, 0xff6020)
-    if (w === 4 || w === 8) for (let i = 0; i < 4; i++) this.add(G, x, y, z - 0.2, U.rand(-3, 3), U.rand(-1, 2), -12, 0.06, 0.3, 0.05, 0xffe0a0, 0xff6020)
-    if (Math.random() < (w === 4 || w === 5 || w >= 8 ? 1 : 0.25)) this.add(this.smoke, x, y, z - 0.3, U.rand(-0.3, 0.3), 0.6, -1, 0.6, 0.25 * k, 1.0 * k, 0x9a9090, 0x6a6266, 0, 2, 0.28)
+    if (Math.random() < (WEAPONS[w].pierce ? .24 : .16)) this.add(this.smoke, x, y, z - 0.3, U.rand(-0.3, 0.3), 0.6, -1, 0.6, 0.25 * k, 1.0 * k, 0x9a9090, 0x6a6266, 0, 2, 0.28)
   },
   // Spent brass flying out to the right of the gun.
   shell(x, y, z, n) {
     const D = this.deb
-    for (let k = 0; k < n && D.n < this.debCap; k++) {
+    for (let k = 0; k < n && D.n < this.debCap-24; k++) {
       const i = D.n++
+      D.plate[i]=0
       D.x[i] = x; D.y[i] = y; D.z[i] = z
       D.vx[i] = U.rand(1.8, 3.2); D.vy[i] = U.rand(2.4, 3.6); D.vz[i] = U.rand(0.5, 1.5)
       D.rx[i] = Math.random() * 6; D.ry[i] = Math.random() * 6; D.rz[i] = 0; D.wx[i] = U.rand(-25, 25); D.wy[i] = U.rand(-25, 25)
@@ -128,10 +157,37 @@ const FX = {
     for (let k = 0; k < n; k++) this.add(this.smoke, x + U.rand(-0.2, 0.2), h * U.rand(0.6, 1), z, U.rand(-2.5, 2.5) * (big ? 2 : 1), U.rand(1, 4), U.rand(-2.5, 1.5) * (big ? 2 : 1), U.rand(0.3, 0.6), big ? 0.5 : 0.25, big ? 1.4 : 0.7, 0x9a0c0a, 0x3a0404, -10, 0.8, 0.9)
     if (big) this.debris(x, 2, z, 12, [0x3a1414, 0x5a2a24, 0x2a1a1a], 6, 0.3)
   },
-  // Crate smashed: planks and splinters.
-  planks(x, y, z) {
-    this.debris(x, y, z, 14, [0xa06a3a, 0x5e3c20, 0x8a5a2e, 0x3a3a40], 6, 0.26)
-    this.add(this.smoke, x, y, z, 0, 0.8, 0, 0.8, 1.2, 2.8, 0x8a7a66, 0x5a5048, 0, 1, 0.5)
+  breakSteel(x,z,blast){
+    const D=this.deb,start=D.n
+    this.debris(x,1.2,z,blast?24:10,[0x93221b,0xcd3420,0x78271c,0x363335],blast?8:3,.43)
+    for(let i=start;i<D.n;i++){
+      D.plate[i]=1
+      D.x[i]+=Math.sign(D.vx[i])*U.rand(.8,1.86)
+      D.z[i]+=U.rand(-2.7,2.7)
+      D.y[i]=U.rand(.25,2.34)
+      D.vz[i]+=blast?2.4:.9
+      D.life[i]=U.rand(1.4,2.25)
+    }
+    for(let i=0;i<12;i++){
+      const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a)
+      const v=blast?U.rand(9,22):3
+      this.add(this.smoke,x+dx,.28,z+dz,v*dx,.5,v*dz,U.rand(.55,1.1),1.25,3.9,0xc1a68a,0x796d65,0,3,.71)
+    }
+    if(!blast)return
+    this.shake=Math.max(this.shake,.41)
+    this.flashLight.position.set(x,2,z)
+    this.flashLight.intensity=165
+    this.add(this.glow,x,1.3,z,0,0,0,.11,4.1,6.4,0xfff2cf,0xff9334)
+    for(let i=0;i<15;i++){
+      const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),v=U.rand(3,9)
+      const px=x+dx*1.25,pz=z+dz*2.1
+      this.add(this.glow,px,1,pz,dx*v,U.rand(3,9),dz*v,U.rand(.18,.46),2.2,3.5,0xffbd60,0xbb3007,-1,3,.87)
+      this.add(this.smoke,px,.8,pz,dx*v*.37+.75,U.rand(1,4),dz*v*.37,U.rand(1.1,2.3),1.34,5.5,0x826952,0x433e3a,1.1,1,.77)
+    }
+    for(let i=0;i<42;i++){
+      const a=U.rand(0,6.28),v=U.rand(4,16)
+      this.add(this.glow,x,1,z,v*Math.cos(a),U.rand(1,12),v*Math.sin(a),U.rand(.23,.83),.21,.035,0xffeaa0,0xf8580e,-22,1.1)
+    }
   },
   explosion(x, y, z, size) {
     const G = this.glow, n = Math.round(26 * size)
@@ -171,6 +227,7 @@ const FX = {
 
   // ---- simulation and upload ----
   update(dt) {
+    this.flashLight.intensity*=Math.exp(-dt*16)
     this.shake = Math.max(0, this.shake - dt * 1.8)
     for (const P of this.systems) {
       for (let i = P.n - 1; i >= 0; i--) {
@@ -185,8 +242,9 @@ const FX = {
     for (let i = D.n - 1; i >= 0; i--) {
       D.life[i] -= dt
       if (D.life[i] <= 0) { this.moveDebris(D.n - 1, i); D.n--; continue }
-      D.vy[i] -= 22 * dt
+      D.vy[i] -= (D.plate[i]?17:22) * dt
       D.x[i] += D.vx[i] * dt; D.y[i] += D.vy[i] * dt; D.z[i] += D.vz[i] * dt
+      if(D.plate[i] && Math.abs(D.x[i])>7.05)continue
       if (D.y[i] < D.s[i] * 0.5) { D.y[i] = D.s[i] * 0.5; D.vy[i] *= -0.35; D.vx[i] *= 0.6; D.vz[i] *= 0.6; D.wx[i] *= 0.6; D.wy[i] *= 0.6 }
       D.rx[i] += D.wx[i] * dt; D.ry[i] += D.wy[i] * dt
     }
@@ -223,7 +281,7 @@ const FX = {
     const D = this.deb, d = this._d, ic = D.mesh.instanceColor.array
     for (let i = 0; i < D.n; i++) {
       const s = D.s[i] * Math.min(1, D.life[i] / 0.3)
-      d.position.set(D.x[i], D.y[i], D.z[i]); d.rotation.set(D.rx[i], D.ry[i], 0); d.scale.setScalar(s)
+      d.position.set(D.x[i], D.y[i], D.z[i]); d.rotation.set(D.rx[i], D.ry[i], 0); if(D.plate[i])d.scale.set(s*1.6,s*.087,s*.79);else d.scale.setScalar(s)
       d.updateMatrix(); D.mesh.setMatrixAt(i, d.matrix)
       ic[i * 3] = D.col[i * 3]; ic[i * 3 + 1] = D.col[i * 3 + 1]; ic[i * 3 + 2] = D.col[i * 3 + 2]
     }

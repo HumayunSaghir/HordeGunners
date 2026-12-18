@@ -41,7 +41,7 @@ const SAVE_DEFAULTS = {
   squad: 1,          // permanent squad size (1..6)
   dmgLv: 0,          // permanent damage upgrades
   rateLv: 0,         // permanent fire-rate upgrades
-  weaponLv: 0,       // starting weapon (0 pistol .. 9 Heavy .50)
+  weaponLv: 0,       // starting weapon (0 AR-01 .. 19 AR-20 Apex)
   kills: 0,
   sound: true,       // the game's own sound toggle
   music: 0.55,
@@ -59,7 +59,7 @@ const SAVE_DEFAULTS = {
 const SAVE_LIMITS = {
   raidDay:[0,1e7], raidBest:[0,1e9],
   level: [1, 9999], best: [1, 9999], coins: [0, 1e12], squad: [1, 6], dmgLv: [0, 60], rateLv: [0, 40],
-  weaponLv: [0, 9], streak: [0, 7], crates: [0, 1e12], bosses: [0, 1e12], aKill: [0, 99], aCrate: [0, 99], aBoss: [0, 99], aLevel: [0, 99], bestCombo: [0, 1e6], day: [0, 1e7], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
+  weaponLv: [0, 19], streak: [0, 7], crates: [0, 1e12], bosses: [0, 1e12], aKill: [0, 99], aCrate: [0, 99], aBoss: [0, 99], aLevel: [0, 99], bestCombo: [0, 1e6], day: [0, 1e7], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
 }
 
 const Save = {

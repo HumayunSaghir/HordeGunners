@@ -12,7 +12,7 @@ Defend a suspension bridge against a zombie horde. Shoot the blue targets to ear
 **Full description:**
 Horde Gunners is a fast arcade squad shooter. Your soldiers hold a bridge above a ruined city and fire on their own. Slide them left and right while the horde shambles, runs and sprints toward you. Watch the edges of the screen for flanking runners. Charge Overdrive through time and kills, then trigger four seconds of rapid fire. Every level ends with a giant boss that hurls debris you have to dodge.
 
-Land 20 shots on the blue target to unlock the AK-47 from a pistol start. Keep shooting targets for reinforcements, fire rate upgrades and healing. Shoot the numbered red containers on the right to unleash a blast or upgrade your weapons.
+Land 20 shots on the blue target to unlock the AK-47 from the starting rifle. Keep shooting targets for reinforcements, fire rate upgrades and healing. Shoot the numbered red containers on the right to unleash a blast or upgrade your weapons.
 
 Try the daily raid with two riflemen and 45 seconds on the clock. Chain kills for a personal best and earn 75 coins for your first survival each day.
 
@@ -20,7 +20,7 @@ Earn coins and up to 3 stars every level, chain kill streaks for bonus coins, cl
 
 Features:
 - Endless levels, each ending in a boss fight
-- 10 guns with recorded gunfire, from the pistol to the Heavy .50
+- 20 automatic rifles with recorded gunfire, from the AR-01 to the AR-20 Apex
 - Start with 8 gunners and grow to 13
 - Daily gift, missions, stars and kill streaks
 - Permanent upgrades in the hangar

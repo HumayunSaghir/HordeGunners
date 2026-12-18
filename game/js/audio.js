@@ -168,19 +168,19 @@ const Sound = {
   // key = weapon sound key, n = gunners firing in this step, x = squad position for panning.
   shot(key, n, x, pitch=1) {
     const list = this.shots[key]
-    const gap = { pistol: 0.05, smg: 0.045, ak47: 0.05, m4: 0.05, shotgun: 0.09, sniper: 0.12, lmg: 0.045 }[key] || 0.05
+    const gap = .05
     if (!this.ok('shot' + key, gap)) return
     const t = this.ctx.currentTime, v = Math.min(1.35, 0.62 + 0.16 * Math.sqrt(n || 1))
-    // Keep a few voices per gun: a squad of SMGs is a wall of fire, not a mess.
+    // Keep a few voices per gun: a squad of rifles is a wall of fire, not a mess.
     const active = this.voices[key] || 0
     if (list && list.length && active < 7) {
       const e = list[Math.floor(Math.random() * list.length)]
-      const rate = pitch * (key === 'lmg' ? 0.93 : 1) * U.rand(0.95, 1.05)
-      const src = this.sample(e, t, v * 0.61, rate, x ? U.clamp(x / 9, -0.5, 0.5) : 0, key === 'sniper' || key === 'shotgun' ? 0.5 : 0.3)
+      const rate = pitch * U.rand(0.95, 1.05)
+      const src = this.sample(e, t, v * 0.61, rate, x ? U.clamp(x / 9, -0.5, 0.5) : 0, pitch<.95?.42:.30)
       this.voices[key] = active + 1
       src.onended = () => { this.voices[key]-- }
       // Body, delayed bolt action and a short open-air reflection.
-      const heavy=key==='shotgun'||key==='sniper'
+      const heavy=pitch<.95
       if(this.ok('report',heavy?.13:.085)){
         this.tone(t,'sine',heavy?146:198,heavy?38:68,heavy?.22:.106,v*(heavy?.39:.22))
         this.noiseHit(t+.031,.043,'highpass',3650,.9,.073,2200)
@@ -265,6 +265,10 @@ const Sound = {
     const v = this.ctx.createGain(); v.gain.value = 0.6; g.connect(v); v.connect(this.verbSend)
     this.tone(t, 'sine', 80, 24, 0.9 * s, 0.9 * s)
     this.noiseHit(t, 0.05, 'highpass', 3000, 0.7, 0.4 * s)
+    if(big)for(const dt of [.065,.21,.48,.73]){
+      this.noiseHit(t+dt,.17,'bandpass',U.rand(1200,3100),3,.24*(1-dt),610)
+      this.tone(t+dt,'triangle',U.rand(350,740),120,.27,.117*(1-dt))
+    }
   },
   coin() {
     if (!this.ok('coin', 0.06)) return

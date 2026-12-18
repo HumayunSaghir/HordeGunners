@@ -9,18 +9,19 @@ import { MTLLoader } from 'three/addons/loaders/MTLLoader.js'
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js'
 
 // file, real length (m), grip position as a fraction of length from the rear, grip height fraction from the bottom, muzzle height fraction
+// Twelve rifle receivers plus eight configurations with distinct furniture.
 const GUNS = [
-  { key: 'bullpup', file: 'Bullpup_2', len: .81, gx: .54, gy: .62, my: .74 },
-  { key: 'auto12', file: 'Shotgun_4', len: 1.09, gx: .32, gy: .61, my: .77 },
-  { key: 'heavy', file: 'SniperRifle_6', len: 1.36, gx: .35, gy: .64, my: .72, extra: 'Bipod' },
-  { key: 'pistol', file: 'Pistol_1', len: 0.24, gx: 0.2, gy: 0.62, my: 0.83 },
-  { key: 'smg', file: 'SubmachineGun_2', len: 0.62, gx: 0.43, gy: 0.68, my: 0.8 },
-  { key: 'ak47', file: 'AssaultRifle_2', len: 0.88, gx: 0.36, gy: 0.68, my: 0.84 },
-  { key: 'm4', file: 'AssaultRifle2_1', len: 0.86, gx: 0.33, gy: 0.66, my: 0.68 },
-  { key: 'shotgun', file: 'Shotgun_3', len: 1.0, gx: 0.27, gy: 0.6, my: 0.72 },
-  { key: 'sniper', file: 'SniperRifle_5', len: 1.2, gx: 0.3, gy: 0.62, my: 0.72 },
-  { key: 'lmg', file: 'AssaultRifle2_2', len: 1.02, gx: 0.33, gy: 0.66, my: 0.68, extra: 'Bipod' },
-]
+  ['ar01','AssaultRifle2_1',.76], ['ar02','AssaultRifle_1',.84],
+  ['ak47','AssaultRifle_2',.88], ['m4','AssaultRifle2_3',.87],
+  ['ar05','Bullpup_1',.77], ['ar06','AssaultRifle_3',.94],
+  ['ar07','AssaultRifle2_2',.91], ['ar08','Bullpup_2',.80],
+  ['ar09','AssaultRifle_4',.93], ['ar10','Bullpup_3',.78],
+  ['ar11','AssaultRifle2_4',.89], ['ar12','AssaultRifle_5',.98],
+  ['ar13','Bullpup_1',.82,'can'], ['ar14','AssaultRifle_2',.96,'optic'],
+  ['ar15','AssaultRifle2_3',.86,'grip'], ['ar16','AssaultRifle_4',.89,'can grip'],
+  ['ar17','Bullpup_3',.83,'optic grip'], ['ar18','AssaultRifle2_4',.92,'optic can'],
+  ['ar19','AssaultRifle_5',.95,'optic grip'], ['ar20','AssaultRifle2_2',1,'optic grip can']
+].map(([key,file,len,kit=''])=>({key,file,len,kit,gx:file.startsWith('Bullpup')?.54:file.startsWith('AssaultRifle2')?.33:.36,gy:.66}))
 const out = {}
 const L = async f => { const m = await new MTLLoader().setPath('/assets-src/guns/').loadAsync(f + '.mtl'); m.preload(); return new OBJLoader().setMaterials(m).setPath('/assets-src/guns/').loadAsync(f + '.obj') }
 const col = new THREE.Color()
@@ -60,20 +61,31 @@ for (let i = 0; i < GUNS.length; i++) {
   let geo = flatten(obj)
   geo.computeBoundingBox()
   let bb = geo.boundingBox
-  if (G.extra === 'Bipod') {
-    const bp = flatten(await L('Bipod')); bp.computeBoundingBox()
-    const s = (bb.max.y - bb.min.y) * 0.75 / (bp.boundingBox.max.y - bp.boundingBox.min.y)
-    bp.scale(s, s, s); bp.computeBoundingBox()
-    const b2 = bp.boundingBox
-    bp.translate(bb.min.x + (bb.max.x - bb.min.x) * 0.8 - (b2.min.x + b2.max.x) / 2, frontY(geo) - (bb.max.y - bb.min.y) * 0.05 - b2.max.y, (bb.min.z + bb.max.z) / 2 - (b2.min.z + b2.max.z) / 2)
-    geo = BGU.mergeGeometries([geo, bp]); geo.computeBoundingBox(); bb = geo.boundingBox
-  }
   const fy = frontY(geo), len = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, s = G.len / len
   const gx = bb.min.x + len * G.gx, gy = bb.min.y + h * G.gy, gz = (bb.min.z + bb.max.z) / 2
   // To game frame: origin at grip, muzzle toward -Z: x → -z, z → x.
   geo.translate(-gx, -gy, -gz)
   geo.scale(s, s, s)
   geo.rotateY(Math.PI / 2)
+  const tip=-(bb.max.x-gx)*s, bore=(fy-gy)*s
+  if(G.kit){
+    const parts=[geo]
+    function part(g,x,y,z,color){
+      g=g.toNonIndexed();g.deleteAttribute('normal');g.deleteAttribute('uv')
+      const c=new THREE.Color(color),a=new Float32Array(g.attributes.position.count*3)
+      for(let j=0;j<a.length;j+=3)c.toArray(a,j)
+      g.setAttribute('color',new THREE.BufferAttribute(a,3))
+      g.translate(x,y,z);parts.push(g)
+    }
+    if(G.kit.includes('can'))part(new THREE.CylinderGeometry(.031,.031,.19,12).rotateX(Math.PI/2),0,bore,tip-.084,0x383733)
+    if(G.kit.includes('optic')){
+      const top=(bb.max.y-gy)*s
+      part(new THREE.BoxGeometry(.04,.06,.12),0,top-.017,-.055,0x26272a)
+      part(new THREE.CylinderGeometry(.038,.038,.14,12).rotateX(Math.PI/2),0,top+.034,-.055,0x504e41)
+    }
+    if(G.kit.includes('grip'))part(new THREE.BoxGeometry(.043,.16,.055).rotateX(-.22),0,bore-.1,tip*.56,0x453c2d)
+    geo=BGU.mergeGeometries(parts)
+  }
   geo = BGU.mergeVertices(geo, 1e-4)
   geo.computeVertexNormals()
   geo.computeBoundingBox()
