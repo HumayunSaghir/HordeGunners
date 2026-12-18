@@ -36,6 +36,12 @@ const Sound = {
     const n = c.sampleRate, buf = c.createBuffer(1, n, n), d = buf.getChannelData(0)
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
     this.noise = buf
+    // Filtered rain bed, routed through the same volume and portal mute as gunfire.
+    const rain = c.createBufferSource(), wind = c.createBiquadFilter(), level = c.createGain()
+    rain.buffer = buf; rain.loop = true
+    wind.type = 'lowpass'; wind.frequency.value = 1400
+    level.gain.value = .055
+    rain.connect(wind); wind.connect(level); level.connect(this.sfxBus); rain.start()
     // Continuous flamethrower roar with crackle, faded in while the squad uses the flamethrower.
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.5
@@ -198,7 +204,27 @@ const Sound = {
     this.noiseHit(t + 0.03, 0.08, 'bandpass', 2600, 3, 0.08)
   },
   // Zombie moan: a voiced source through two vowel formants.
-  groan(far) {
+  heartbeat() {
+    if (!this.ok('pulse', .45)) return
+    const t = this.ctx.currentTime
+    this.tone(t,'sine',105,41,.18,.31)
+    this.tone(t+.17,'sine',87,38,.2,.22)
+  },
+  signal(side) {
+    if (!this.ok('signal', .8)) return
+    const t = this.ctx.currentTime
+    const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null
+    if (pan) { pan.pan.value = side*.8; pan.connect(this.sfxBus) }
+    this.noiseHit(t,1.1,'lowpass',440,1,.25,65,pan)
+    for (const d of [0,.36]) this.tone(t+d,'triangle',295,220,.32,.15,pan)
+  },
+  stomp(weight) {
+    if (!this.ok('stomp', .38)) return
+    const t=this.ctx.currentTime
+    this.noiseHit(t,.26,'lowpass',590,1,.52*weight,90)
+    this.tone(t,'sine',97,30,.4,.48*weight)
+  },
+  groan(far, pan = 0) {
     if (!this.ok('groan', 0.7)) return
     const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain()
     const base = U.rand(70, 115), dur = U.rand(0.9, 1.7)
@@ -212,7 +238,7 @@ const Sound = {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
     mix.connect(g)
     let out = g
-    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = U.rand(-0.7, 0.7); g.connect(p); out = p }
+    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p }
     out.connect(this.sfxBus); const vs = c.createGain(); vs.gain.value = 0.5; out.connect(vs); vs.connect(this.verbSend)
     o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05)
   },

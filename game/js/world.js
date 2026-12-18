@@ -65,24 +65,24 @@ const World = {
   ROAD: 6,          // road half-width
   LANE: 4.7,        // the squad's centre stays within ±LANE minus its own half-width
   NEAR: 16, FAR: -130,
-  fires: [], scene: null, fogColor: 0x5a3446, lights: [], decals: null, decalN: 0, pools: [],
+  fires: [], scene: null, fogColor: 0x537487, lights: [], decals: null, decalN: 0, pools: [],
 
   build(scene, q, renderer) {
     this.scene = scene; this.q = q
-    scene.fog = new T.Fog(this.fogColor, 34, 112)
+    scene.fog = new T.Fog(this.fogColor, 16, 76)
     scene.background = new T.Color(this.fogColor)
     this.buildSky(scene)
-    // Lights: warm key light from behind the squad (casts the shadows), purple sky fill, sunset rim.
-    const hemi = new T.HemisphereLight(0xffb898, 0x382636, q === 0 ? 1.9 : 1.35)
+    // Lights: cold key, sky fill and a blue rim, with warm firelight along the curbs.
+    const hemi = new T.HemisphereLight(0x92bfdc, 0x353e4a, q === 0 ? 1.9 : 1.35)
     scene.add(hemi)
-    const key = this.key = new T.DirectionalLight(0xffd2a6, q === 0 ? 2.4 : 2.7)
+    const key = this.key = new T.DirectionalLight(0xc0dbef, q === 0 ? 2.4 : 2.7)
     key.position.set(-14, 26, 18); key.target.position.set(0, 0, -22)
     scene.add(key); scene.add(key.target)
     Object.assign(key.shadow.camera, { left: -26, right: 26, top: 40, bottom: -36, near: 5, far: 90 })
     key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03
     key.shadow.camera.updateProjectionMatrix()
     this.setQuality(q)
-    const rim = new T.DirectionalLight(0xff7a48, q === 0 ? 1.0 : 1.5)
+    const rim = new T.DirectionalLight(0xb2edff, 3.4)
     rim.position.set(4, 6, -30)
     scene.add(rim)
     this.buildGround(scene)
@@ -90,7 +90,41 @@ const World = {
     this.buildProps(scene)
     this.buildLamps(scene)
     this.buildSkyline(scene)
+    this.storm(scene)
     this.buildDecals(scene)
+  },
+
+  storm(scene) {
+    const pts = []
+    for (let i = 0; i < 1800; i++) {
+      const x = U.rand(-12,12), y = U.rand(0,14), z = U.rand(-43,10)
+      pts.push(x,y,z, x,y,z)
+    }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(pts,3))
+    const end = pts.filter((_,i) => i%3 === 0).map((_,i) => i%2)
+    g.setAttribute('tail', new T.Float32BufferAttribute(end,1))
+    this.rain = new T.LineSegments(g, new T.ShaderMaterial({
+      uniforms: { time: { value: 0 } }, transparent: true, depthWrite: false,
+      vertexShader: `uniform float time; attribute float tail; varying float fade;
+        void main(){
+          vec3 p=position;
+          float y=mod(p.y-time*15.,14.);
+          p.y=y+tail*.31;
+          p.x+=p.y*.18;
+          vec4 mv=modelViewMatrix*vec4(p,1.);
+          fade=.22*smoothstep(1.,5.,-mv.z)*(1.-smoothstep(10.,40.,-mv.z))*(1.-tail*.85);
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader: 'varying float fade; void main(){gl_FragColor=vec4(.68,.86,1.,fade);}'
+    }))
+    scene.add(this.rain)
+    this.gunLight = new T.PointLight(0xffad50,0,5,1.6)
+    scene.add(this.gunLight)
+    this.flare = new T.PointLight(0xff3516, 32, 13, 1.5)
+    this.flare.position.set(5.6,1.5,-6)
+    scene.add(this.flare)
+    this.fires.push({x:5.6,y:.1,z:-6,s:.8,smoke:true})
   },
 
   buildSky(scene) {
@@ -101,11 +135,11 @@ const World = {
       fragmentShader: `varying vec3 vDir; uniform vec3 sunDir;
         void main(){
           float h = vDir.y;
-          vec3 zen = vec3(0.06,0.04,0.14), mid = vec3(0.30,0.12,0.28), hor = vec3(0.95,0.42,0.26), low = vec3(0.35,0.2,0.27);
+          vec3 zen = vec3(.015,.032,.056), mid = vec3(.07,.15,.21), hor = vec3(.36,.51,.58), low = hor;
           vec3 c = h > 0.0 ? mix(hor, mid, smoothstep(0.0, 0.2, h)) : low;
           c = h > 0.2 ? mix(mid, zen, smoothstep(0.2, 0.7, h)) : c;
           float d = max(dot(normalize(vDir), sunDir), 0.0);
-          c += vec3(1.0,0.55,0.25) * pow(d, 10.0) * 0.6 + vec3(1.0,0.82,0.55) * pow(d, 700.0) * 2.2;
+          c += vec3(.25,.31,.35) * pow(d, 95.0);
           gl_FragColor = vec4(c, 1.0);
         }`,
     })
@@ -117,10 +151,23 @@ const World = {
   // ---------- ground: asphalt, sidewalks, kerbs ----------
   buildGround(scene) {
     const len = this.NEAR - this.FAR, mid = (this.NEAR + this.FAR) / 2
-    const road = new T.Mesh(new T.PlaneGeometry(this.ROAD * 2, len), new T.MeshStandardMaterial({ map: this.roadTexture(), roughness: 0.92, metalness: 0 }))
+    const road = new T.Mesh(new T.PlaneGeometry(this.ROAD * 2, len), new T.MeshStandardMaterial({ map: this.roadTexture(), roughness: 0.76, metalness: 0.15 }))
     road.material.map.repeat.set(1, len / 30)
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0, mid); road.receiveShadow = true
     scene.add(road)
+    // Broken light trails on wet pavement. Sample the same grain as the road.
+    road.material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+        vec2 uv = vMapUv;
+        float grain = texture2D(map, uv * vec2(1., 1.7)).g;
+        float x = uv.x + clamp(grain - .04, -.05, .08) * .85;
+        float edge = pow(abs(uv.x - .5) * 2., 2.);
+        float wet = clamp(.2 + grain * 8., .2, 1.);
+        float band = exp(-abs(x - .16) * 22.) + exp(-abs(x - .86) * 22.);
+        totalEmissiveRadiance += wet * (vec3(.09,.18,.24) * (band + edge * .2)
+          + vec3(.44,.077,.018) * edge * pow(.5+.5*sin(uv.y*12.+x*8.),5.));
+      `)
+    }
     const swTex = this.sidewalkTexture()
     for (const s of [-1, 1]) {
       const sw = new T.Mesh(new T.BoxGeometry(4.2, 0.18, len), new T.MeshStandardMaterial({ map: swTex, roughness: 0.95 }))
@@ -362,7 +409,7 @@ const World = {
     const poolTex = (() => {
       const c = document.createElement('canvas'); c.width = c.height = 128
       const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 2, 64, 64, 63)
-      gr.addColorStop(0, 'rgba(255,190,110,0.55)'); gr.addColorStop(0.5, 'rgba(255,150,80,0.2)'); gr.addColorStop(1, 'rgba(255,140,70,0)')
+      gr.addColorStop(0, 'rgba(134,204,245,0.4)'); gr.addColorStop(0.5, 'rgba(100,172,220,0.14)'); gr.addColorStop(1, 'rgba(255,140,70,0)')
       g.fillStyle = gr; g.fillRect(0, 0, 128, 128)
       return new T.CanvasTexture(c)
     })()
@@ -389,28 +436,28 @@ const World = {
     const gm = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       uniforms: { uScale: { value: 600 } },
-      vertexShader: 'uniform float uScale; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; gl_PointSize = 3.2 * uScale / -mv.z; }',
-      fragmentShader: 'void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c,c)*4.0; float a = max(1.0-d,0.0); gl_FragColor = vec4(vec3(1.0,0.78,0.5) * a * a * 0.9, 1.0); }',
+      vertexShader: 'uniform float uScale; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; gl_PointSize = 2.45 * uScale / -mv.z; }',
+      fragmentShader: 'void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c,c)*4.0; float a = max(1.0-d,0.0); gl_FragColor = vec4(vec3(0.59,0.85,1.0) * a * a * 0.9, 1.0); }',
     })
     this.lampGlow = gm
     const pts = new T.Points(gg, gm); pts.frustumCulled = false; pts.renderOrder = 7
     scene.add(pts)
   },
 
-  // Distant ruined skyline against the sunset (unfogged silhouettes).
+  // Distant ruined skyline in the mist (unfogged silhouettes).
   buildSkyline(scene) {
     const parts = []
     for (let i = 0; i < 50; i++) {
       const x = -200 + i * 8.2 + U.rand(-3, 3), w = U.rand(5, 12), h = U.rand(10, 44) * (Math.abs(x) < 20 ? 0.55 : 1)
-      parts.push(Geo.P(Geo.box(w, h, 6), 0x24142a, x, h / 2 - 1, -220 - U.rand(0, 30)))
-      if (Math.random() < 0.3) parts.push(Geo.P(Geo.box(w * 0.4, h * 0.3, 5), 0x24142a, x + U.rand(-2, 2), h + h * 0.1, -222, 0, 0, U.rand(-0.3, 0.3)))
+      parts.push(Geo.P(Geo.box(w, h, 6), 0x425e70, x, h / 2 - 1, -220 - U.rand(0, 30)))
+      if (Math.random() < 0.3) parts.push(Geo.P(Geo.box(w * 0.4, h * 0.3, 5), 0x425e70, x + U.rand(-2, 2), h + h * 0.1, -222, 0, 0, U.rand(-0.3, 0.3)))
     }
     scene.add(new T.Mesh(Geo.merge(parts), new T.MeshBasicMaterial({ vertexColors: true, fog: false })))
     const parts2 = []
     for (let i = 0; i < 30; i++) {
       const x = -140 + i * 9.5 + U.rand(-3, 3); if (Math.abs(x) < 14) continue
       const w = U.rand(6, 14), h = U.rand(14, 34)
-      parts2.push(Geo.P(Geo.box(w, h, 6), 0x40203a, x, h / 2 - 1, -160 - U.rand(0, 15)))
+      parts2.push(Geo.P(Geo.box(w, h, 6), 0x425e70, x, h / 2 - 1, -160 - U.rand(0, 15)))
     }
     scene.add(new T.Mesh(Geo.merge(parts2), new T.MeshBasicMaterial({ vertexColors: true, fog: false })))
   },
@@ -442,11 +489,26 @@ const World = {
 
   // Shadows: off on Low, 1024 on Medium, 2048 on High.
   setQuality(q) {
+    this.q = q
     const key = this.key, s = q >= 2 ? 2048 : 1024
     key.castShadow = q >= 1
     if (key.shadow.mapSize.x !== s) { key.shadow.mapSize.set(s, s); if (key.shadow.map) { key.shadow.map.dispose(); key.shadow.map = null } }
   },
+  muzzle(x, recoil, boost) {
+    if (!this.q) return
+    this.gunLight.position.set(x,1.55,-1.6)
+    this.gunLight.color.setHex(boost ? 0x64dfff : 0xffaf63)
+    this.gunLight.intensity = 4+recoil*6
+  },
   update(dt, time) {
+    this.gunLight.intensity *= Math.exp(-dt*27)
+    this.key.intensity = 2.05 + (this.flash || 0)
+    this.flash = Math.max(0, (this.flash || 0) - dt * 10)
+    this.rain.material.uniforms.time.value += dt
+    this.rain.geometry.setDrawRange(0, this.q ? 3600 : 1000)
+    const menu = Game.state === 'menu'
+    this.flare.position.set(menu ? 2.2 : 5.6, menu ? 2.3 : 1.5, menu ? -.85 : -6)
+    this.flare.intensity = menu ? 5 + Math.sin(time*3) : 49 + 12*Math.sin(time*4) + 4*Math.sin(time*24)
     for (const f of this.fires) {
       if (Math.random() < dt * (f.barrel ? 20 : 12)) FX.fire(f.x + U.rand(-0.15, 0.15), f.y, f.z + U.rand(-0.15, 0.15), f.s)
       if (f.smoke && Math.random() < dt * 3) FX.smokePuff(f.x, f.y + 0.6, f.z)

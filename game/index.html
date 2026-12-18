@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <title>Horde Gunners</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1b1028">
+<meta name="theme-color" content="#070d11">
 <meta name="description" content="Hold the street with your squad of gunners against the zombie horde.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <style>
   /* Loading screen styles inline so it paints before anything else downloads. */
-  #loading{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 70%,#7a3048 0%,#2a1430 55%,#140a1c 100%);color:#fff;font:800 16px/1.2 "Trebuchet MS","Segoe UI",Roboto,Arial,sans-serif;transition:opacity .4s}
-  #loading .lt{font:900 clamp(34px,9vw,72px)/0.95 "Arial Black","Segoe UI Black","Trebuchet MS",sans-serif;text-align:center;letter-spacing:.02em;color:#ffcf4a;text-shadow:0 4px 0 #a2361e,0 8px 24px #000a}
-  #loading .lt span{display:block;color:#fff;text-shadow:0 4px 0 #5a2a78,0 8px 24px #000a}
+  #loading{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 70%,#243844 0%,#101921 55%,#070d11 100%);color:#fff;font:800 16px/1.2 "Trebuchet MS","Segoe UI",Roboto,Arial,sans-serif;transition:opacity .4s}
+  #loading .lt{font:900 clamp(34px,9vw,72px)/0.95 "Arial Black","Segoe UI Black","Trebuchet MS",sans-serif;text-align:center;letter-spacing:.02em;color:#ff672e;text-shadow:0 4px 0 #070d11,0 8px 24px #000a}
+  #loading .lt span{display:block;color:#fff;text-shadow:0 4px 0 #070d11,0 8px 24px #000a}
   #loading .lb{width:min(70vw,360px);height:14px;border-radius:9px;background:#0007;border:2px solid #fff3;overflow:hidden}
-  #loading .lf{height:100%;width:3%;border-radius:9px;background:linear-gradient(90deg,#ff9a2e,#ffd23a);transition:width .25s}
+  #loading .lf{height:100%;width:3%;border-radius:9px;background:linear-gradient(90deg,#ff9a2e,#ff672e);transition:width .25s}
   #loading .lm{opacity:.8;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
 </style>
 </head>
@@ -49,6 +49,7 @@
     <div id="bossbar" hidden><div class="bname" id="bossName">BOSS</div><div class="bb"><div class="bf" id="bossFill"></div></div></div>
     <div id="wtag"><canvas id="wIcon" width="128" height="56"></canvas><div><b id="wName">PISTOL</b><small id="sqCount">1 gunner</small></div></div>
     <div id="hint" hidden><div class="hand" id="hintHand"></div><span id="hintText"></span></div>
+    <button id="surge"><b>OVERDRIVE</b><small></small></button>
     <div id="banner"></div>
     <div id="combo"><b id="comboN">0</b><small>KILL STREAK</small></div>
   </div>
@@ -56,12 +57,13 @@
 
   <div id="menu" class="screen" hidden>
     <div class="mtop"><div class="coinbox"><i class="coin"></i><span id="mCoins">0</span></div></div>
-    <div class="logo"><span class="l1">HORDE</span><span class="l2">GUNNERS</span></div>
+    <div class="kicker">QUARANTINE ZONE</div><div class="logo"><span class="l1">HORDE</span><span class="l2">GUNNERS</span></div>
     <div class="mmid">
-      <div class="mlevel">LEVEL <b id="mLevel">1</b></div>
-      <button id="bPlay" class="btn play">PLAY</button>
+      <div class="mlevel">SECTOR <b id="mLevel">1</b></div>
+      <button id="bPlay" class="btn play">DEPLOY <span aria-hidden="true">››</span></button>
       <div class="mrow">
         <button id="bHangar" class="btn sec">UPGRADES<i class="badge" id="upBadge" hidden>!</i></button>
+        <button id="bRaid" class="btn sec">Raid</button>
         <button id="bMissions" class="btn sec">MISSIONS<i class="badge" id="msBadge" hidden>!</i></button>
       </div>
       <div class="msub" id="mSub">Squad 1 · Pistol</div>
@@ -70,6 +72,18 @@
       <button id="bDaily" class="btn small gift">Daily gift<i class="badge" id="dBadge" hidden>!</i></button>
       <button id="bSettings" class="btn small">Settings</button>
       <button id="bCredits" class="btn small">Credits</button>
+    </div>
+  </div>
+
+  <div id="raid" class="screen dim" hidden>
+    <div class="panel">
+      <h2>DAILY RAID</h2>
+      <p>Survive 45 seconds with two riflemen. Everyone starts with the same kit.</p>
+      <p>100 points per kill, 25 per kill in your best streak and 1,000 for surviving.</p>
+      <b id="raidBest"></b>
+      <small id="raidReward"></small>
+      <button class="btn primary" id="raidStart">Start raid</button>
+      <button class="btn sec" id="raidBack">Back</button>
     </div>
   </div>
 
@@ -148,7 +162,7 @@
     <div class="panel">
       <h2>CREDITS</h2>
       <div class="ctext scroll">
-        <p><b>Horde Gunners</b><br>Original game: design, code, levels, effects and interface made for this game.</p>
+        <p><b>Horde Gunners</b><br>Original game: design, code, levels, custom infected meshes, effects and interface made for this game.</p>
         <p><b>3D models (CC0 public domain)</b><br>Characters and animations: Universal Base Characters and Universal Animation Library by Quaternius (quaternius.com)<br>Guns: Ultimate Gun Pack by Quaternius</p>
         <p><b>Sound (CC0 public domain)</b><br>Gunshots: The Free Firearm Sound Library (OpenGameArt)<br>Other effects synthesised for this game</p>
         <p><b>Music (CC0 public domain)</b><br>Menu: "Zombies Are Coming" by yd (OpenGameArt)<br>Battle: "Determined Pursuit" by Emma_MA (OpenGameArt)<br>Boss: "Fast Fight" by Ville Nousiainen / Xythe (OpenGameArt)<br>See CREDITS.txt for the full list of sources.</p>

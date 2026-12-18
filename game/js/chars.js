@@ -85,7 +85,7 @@ const Chars = {
         mat4 SK = skinAt(int(iAnim.x)) * (1.0 - iAnim.z) + skinAt(int(iAnim.y)) * iAnim.z;
         vec3 objectNormal = normalize(mat3(SK) * normal);
         vPart = aPart; vBind = position; vC0 = iC0; vC1 = iC1; vC2 = iC2; vC3 = iC3; vFx = iFx;`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz;')
+        .replace('#include <begin_vertex>', 'vec3 transformed = (SK * vec4(position, 1.0)).xyz; transformed.z -= iC3.a * smoothstep(.88,1.78,position.y)*.42;')
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         uniform float uTime;
         varying float vPart; varying vec3 vBind; varying vec3 vC0; varying vec3 vC1; varying vec4 vC2; varying vec4 vC3; varying vec4 vFx;
@@ -141,7 +141,7 @@ const PAINT_FRAG = `
     return mix(mix(mix(hsh(i), hsh(i + vec3(1,0,0)), f.x), mix(hsh(i + vec3(0,1,0)), hsh(i + vec3(1,1,0)), f.x), f.y),
                mix(mix(hsh(i + vec3(0,0,1)), hsh(i + vec3(1,0,1)), f.x), mix(hsh(i + vec3(0,1,1)), hsh(i + vec3(1,1,1)), f.x), f.y), f.z);
   }
-  bool flag(float f) { return mod(floor(vC2.a / f), 2.0) > 0.5; }
+  bool flag(float f) { return mod(floor((vC2.a + .25) / f), 2.0) > 0.5; }
   vec3 camo(vec3 base, vec3 p) {
     float n = vnoise(p * 7.0 + vFx.w * 13.0) * 0.6 + vnoise(p * 15.0) * 0.4;
     vec3 c = base;
@@ -163,22 +163,43 @@ const PAINT_FRAG = `
     else if (part == 3) {
       c = shirt;
       // Zombie clothes are torn: skin shows through the holes.
-      if (zombie && vnoise(p * 6.0 + vFx.w * 5.0) > 0.68) c = skin * 0.85;
+      if (zombie) c = mix(c, skin * .53, smoothstep(.69,.81,vnoise(p * 6.0 + vFx.w * 5.0)));
       // V-neck/collar.
-      if (p.y > 1.43 && abs(p.x) < 0.07 + (p.y - 1.43) * 0.9 && p.z > 0.0) c = skin;
+      if (!zombie && p.y > 1.43 && abs(p.x) < 0.07 + (p.y - 1.43) * 0.9 && p.z > 0.0) c = skin;
     }
     else if (part == 4) { c = pants; if (p.y > 0.93 && p.y < 0.99) c = vec3(0.07, 0.06, 0.05); }
-    else if (part == 5) { c = pants; if (zombie && vnoise(p * 6.0 + 11.0 + vFx.w * 3.0) > 0.72) c = skin * 0.85; }
+    else if (part == 5) { c = pants; if (zombie) c = mix(c,skin*.47,smoothstep(.72,.79,vnoise(p*6.+11.+vFx.w*3.))); }
     else if (part == 6) c = flag(16.0) ? skin * 0.8 : vec3(0.09, 0.075, 0.06);
-    else if (part == 7) { c = zombie ? vec3(0.9, 0.85, 0.5) : vec3(0.85); emi += zombie ? vec3(1.0, 0.7, 0.15) * vFx.z : vec3(0.0); }
+    else if (part == 7) { c = zombie ? vec3(.34,.26,.19) : vec3(0.85); emi += zombie ? vec3(.62,.29,.085) * vFx.z : vec3(0.0); }
+    else if (part == 11) c = vec3(.009,.004,.004);
+    else if (part == 12) c = vec3(.53,.45,.31);
+    else if (part == 13) c = vec3(.03,.035,.036);
+    else if (part == 14) c = vec3(.151,.103,.071);
     else if (part == 8) c = vC3.rgb;
     else if (part == 9) c = flag(4.0) ? camo(vC3.rgb, p * 1.3) : vC3.rgb;
     else if (part == 10) c = vC3.rgb * 0.45;
     // Blood and grime on zombies.
     if (zombie) {
       float b = vnoise(p * 4.5 + vFx.w * 9.0) * 0.7 + vnoise(p * 13.0) * 0.3;
-      if (b > 0.74 - vFx.y * 0.1 && part != 7) c = mix(c, vec3(0.16, 0.015, 0.012), 0.7);
-      c *= 0.85 + 0.15 * vnoise(p * 30.0);
+      if (part < 7) c = mix(c, vec3(.083,.014,.012), smoothstep(.67,.8,b+vFx.y*.09));
+      if (part==0 && p.y>1.51){
+        float marks = vnoise(p * 74.0 + vFx.w) + .4*vnoise(p*148.);
+        c *= .6+.52*marks;
+        c = mix(c,vec3(.057,.016,.011),.74*smoothstep(.83,1.04,marks));
+        if(p.z>.05) c *= .44+.56*smoothstep(.032,.054,length(vec2(p.x,(p.y-1.57)*1.3)));
+      }
+      c *= .66 + .34 * vnoise(p * 30.0);
+      if (part == 0) {
+        float mottled = vnoise(p*39.0 + vFx.w);
+        c *= .56 + .62*mottled;
+        float socket = length(vec2(abs(p.x)-.038, (p.y-1.67)*1.15));
+        if (p.z>.04) c *= .28+.72*smoothstep(.018,.053,socket);
+      }
+      if (part == 3) {
+        float seams = smoothstep(.001,.006,abs(p.x+.008*sin(p.y*17.)));
+        c *= .44+.56*seams;
+        c *= .72+.28*smoothstep(.0,.25,abs(sin(p.y*93.+p.x*6.)));
+      }
     } else {
       c *= 0.92 + 0.08 * vnoise(p * 40.0);
     }
@@ -188,7 +209,7 @@ const PAINT_FRAG = `
       c = mix(c, vec3(0.05, 0.03, 0.02), vFx.x * 0.7);
       emi += vec3(1.0, 0.35, 0.05) * smoothstep(0.55, 0.9, e) * vFx.x * 1.6;
     }
-    emi += vec3(1.0, 0.4, 0.28) * vC3.a;
+    emi += vec3(.55, .20, .12) * vC3.a;
     return c;
   }`
 

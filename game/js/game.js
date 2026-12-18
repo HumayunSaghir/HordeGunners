@@ -43,10 +43,12 @@ const Game = {
   bonusRecruit: 0, hintT: 0, menuT: 0, slowSecs: 0,
 
   // ---------------- boot ----------------
+  emptySquad: [],
   async boot() {
     Save.load()
     const stage = U.$('#stage')
     Input.init(stage)
+    U.$('#surge').onclick = () => this.overdrive()
     Input.onPause = () => this.togglePause()
     LP.set(0.7, 'Connecting')
     await Portal.init()
@@ -131,7 +133,7 @@ const Game = {
     // Portrait: a steeper view that fills the tall screen with the street and the horde.
     // Landscape: a lower view with the street centred and the buildings around it.
     const portrait = aspect < 0.9
-    this.camBase = portrait ? { y: 11.4, z: 9.4, ty: 0, tz: -13, fov: 60 } : { y: 8.6, z: 11.2, ty: 0.5, tz: -12, fov: 46 }
+    this.camBase = portrait ? { y: 11.4, z: 9.4, ty: 0, tz: -13, fov: 60 } : { y: 6.7, z: 9.6, ty: 0.35, tz: -11, fov: 48 }
     cam.fov = this.camBase.fov
     const dist = Math.hypot(this.camBase.y, this.camBase.z), halfW = portrait ? 5.7 : 6.6
     const need = halfW / (Math.tan(cam.fov * Math.PI / 360) * aspect)
@@ -152,10 +154,10 @@ const Game = {
     const tx = this.squadX * 0.35, sh = FX.shake * 0.35
     const menu = this.state === 'menu' || this.state === 'loading'
     if (menu) {
-      // Slow cinematic drift behind the squad, looking down the street at the horde.
-      const a = this.clock * 0.12
-      cam.position.set(Math.sin(a) * 1.6, 2.6 * k, SQUAD_Z + 6.2 * k)
-      cam.lookAt(Math.sin(a) * 0.6, 1.9, SQUAD_Z - 10)
+      // Street-level view of the horde.
+      const a = this.clock * 0.18
+      cam.position.set(Math.sin(a)*.065, 1.94, 1.8)
+      cam.lookAt(cam.aspect < .9 ? 4.65 : 0, 1.8, -10)
       return
     }
     const y = (c.y + this.camBoss * 1.6) * k, z = (c.z + this.camBoss * 1.4) * k
@@ -185,7 +187,7 @@ const Game = {
     if (this.lost) return
     this.placeCamera(dt)
     Ents.renderZombies()
-    Ents.renderSquad(this.squad, this.run && this.state !== 'menu' ? this.run.wpn : Save.d.weaponLv, dt)
+    Ents.renderSquad(this.state === 'menu' ? this.emptySquad : this.squad, this.run && this.state !== 'menu' ? this.run.wpn : Save.d.weaponLv, dt)
     Ents.renderBoss()
     for (const c of Ents.crates) Ents.addShadow(c.x, c.z, 1.9)
     Ents.flushShadows()
@@ -193,7 +195,7 @@ const Game = {
     const h = this.renderer.getDrawingBufferSize(this._v2 || (this._v2 = new T.Vector2())).y
     FX.render(h / (2 * Math.tan(this.cam.fov * Math.PI / 360)))
     this.renderer.render(this.scene, this.cam)
-    UI.draw(this)
+    UI.draw(this, dt)
   },
 
   // Dynamic resolution: lower the render scale when frames are slow, raise it again when they recover.
@@ -214,17 +216,22 @@ const Game = {
     if (s !== this.dynScale) { this.dynScale = s; this.renderer.setPixelRatio(this.basePR * s); UI.resize(window.innerWidth, window.innerHeight) }
   },
 
-  // Menu backdrop: the squad stands guard while a few zombies shamble in the distance.
+  // Menu backdrop: a restless foreground group with walkers moving through the mist.
   ambient(dt) {
     World.update(dt, this.clock)
     this.squadX = U.damp(this.squadX, 0, 3, dt)
     this.layoutSquad(dt)
     this.menuT -= dt
-    if (this.menuT <= 0 && Ents.live.length < 9) { this.menuT = U.rand(1.2, 2.6); const z = Ents.spawnZombie(Math.random() < 0.2 ? 2 : 0, U.rand(-5, 5), -46, 1); if (z) z.speed = U.rand(0.7, 1.0) }
+    if (this.menuT <= 0 && Ents.live.length < 24) { this.menuT = U.rand(1.2, 2.6); const z = Ents.spawnZombie(Math.random() < 0.2 ? 2 : 0, U.rand(-5, 5), -46, 1); if (z) z.speed = U.rand(0.7, 1.0) }
     for (let i = Ents.live.length - 1; i >= 0; i--) {
       const zb = Ents.live[i], t = ZTYPES[zb.type]
-      zb.z += zb.speed * dt; zb.animT += dt * zb.speed / (t.nat * zb.scale)
-      if (zb.z > -17) Ents.removeZombie(zb)
+      if (zb.guard) {
+        zb.animT += dt * (.76 + .11*zb.restPose)
+      } else {
+        zb.z += zb.speed * dt
+        zb.animT += dt * zb.speed / (t.nat * zb.scale)
+      }
+      if (!zb.guard && zb.z > -12) Ents.removeZombie(zb)
     }
     Ents.updateDying(dt)
     FX.update(dt)
@@ -248,25 +255,97 @@ const Game = {
     this.rebuildSquad(Save.d.squad, 0, 'idle')
     this.squadX = 0; this.menuT = 0
     for (let i = 0; i < 5; i++) { const z = Ents.spawnZombie(0, U.rand(-5, 5), U.rand(-44, -22), 1); if (z) z.speed = U.rand(0.7, 1.0) }
+    for (let i = 0; i < 15; i++) {
+      const z = Ents.spawnZombie(i === 0 ? 2 : 0, i === 0 ? 1.45 : (i%5-2)*1.9, i === 0 ? -2.8 : -6-i*.72, 1)
+      if (!z) continue
+      z.guard = true
+      z.restPose = i ? z.animT : .35
+      z.yaw = -z.x*.16
+      if (!i) {
+        z.model = 4
+        z.scale = 1.55
+        z.sx = 1
+        z.x = .77
+        z.z = -.31
+        z.animT = .2
+        z.look.glow = .38
+        z.look.seed = 3
+        z.look.blood = .92
+        z.look.c3 = rgb(0x282320)
+        z.look.c0 = rgb(0x454a4b)
+      }
+    }
     UI.showMenu(first)
   },
 
-  start(n) {
+  // A short UTC rotation. Encounters and supplies repeat throughout the day.
+  raidDay() { return Math.floor(Date.now()/86400000) },
+  raidLevel(day) {
+    const L = this.makeLevel(3), random = U.rng(day*73+1)
+    L.dur = 45
+    L.ev = []
+    L.hpMul = 1.12
+    for (let wave=0; wave<15; wave++) {
+      const center = random()*6-3
+      for (let j=0; j<4+Math.floor(wave/3); j++) {
+        const type = wave%4===3 && !j ? 2 : random() < .18 ? 3 : random()<.55 ? 1 : 0
+        const x = U.clamp(center + (j%2?1:-1)*j*.9,-5,5)
+        L.ev.push({t:wave*2.75+j*.14,k:'z',type,x,z:-19-random()*10})
+      }
+      if (wave%4===1) L.ev.push({t:wave*2.75,k:'crate',x:Math.sign(center)*3,z:-32,hits:9,reward:['damage','rate','heal','shooter'][Math.floor(wave/4)]})
+      if (wave%5===2) {
+        const side = random()<.5 ? -1 : 1
+        L.ev.push({t:wave*2.75,k:'warning',side})
+        for(let j=0;j<3;j++) L.ev.push({t:wave*2.75+1.7+j*.3,k:'z',type:1,x:side*5,z:-12-j})
+      }
+    }
+    L.ev.sort((a,b)=>a.t-b.t)
+    return L
+  },
+  raidScore() {
+    const r=this.run
+    return r.kills*100 + r.bestCombo*25 + (r.won ? 1000 : 0)
+  },
+  finishRaid(won) {
+    const r=this.run, d=Save.d
+    r.won=won
+    r.score=this.raidScore()
+    if(d.raidDay!==r.day){ d.raidDay=r.day; d.raidBest=0; d.raidClaimed=false }
+    r.record=r.score>d.raidBest
+    d.raidBest=Math.max(d.raidBest,r.score)
+    r.total=won && !d.raidClaimed ? 75 : 0
+    if(won) d.raidClaimed=true
+    d.coins+=r.total
+    Save.write()
+    this.state='results'
+    this.levelEnded()
+    Portal.gameplay(false)
+    Sound.flame(0)
+    if(won){ Sound.win(); Portal.happy() } else Sound.lose()
+    Sound.setMusic('menu')
+    Bullets.clear()
+    UI.showResults(r)
+  },
+
+  start(n, raid=false) {
     Sound.unlock()
     n = n || Save.d.level
     Ents.clearAll(); Bullets.clear(); FX.reset(); World.clearDecals()
-    this.L = this.makeLevel(n)
+    const day = this.raidDay()
+    this.L = raid ? this.raidLevel(day) : this.makeLevel(n)
     this.t = 0; this.ev = 0; this.pending.length = 0; this.phase = 'waves'; this.slow = 1
     this.squadX = 0; this.groanT = 2
-    this.run = { n, coins: 0, kills: 0, wpn: Save.d.weaponLv, rateMul: ECON.rateMul(Save.d.rateLv), dmgMul: ECON.dmgMul(Save.d.dmgLv), revived: false, won: false, doubled: false, bossKilled: false, crates: 0, combo: 0, comboT: 0, bestCombo: 0, lost: 0, startN: 0 }
-    this.rebuildSquad(Save.d.squad, this.bonusRecruit, 'aim')
+    this.run = { n, raid, day, charge: 35, boost: 0, beat: 0, alert: 0, coins: 0, kills: 0, wpn: Save.d.weaponLv, rateMul: ECON.rateMul(Save.d.rateLv), dmgMul: ECON.dmgMul(Save.d.dmgLv), revived: false, won: false, doubled: false, bossKilled: false, crates: 0, combo: 0, comboT: 0, bestCombo: 0, lost: 0, startN: 0 }
+    if (raid) Object.assign(this.run,{wpn:2, rateMul:1.2, dmgMul:1.3})
+    this.rebuildSquad(raid ? 2 : Save.d.squad, raid ? 0 : this.bonusRecruit, 'aim')
     this.run.startN = this.squad.length
-    this.bonusRecruit = 0
+    if (!raid) this.bonusRecruit = 0
     Input.reset(); Input.moved = 0
     Save.d.plays++; Save.write()
     this.state = 'play'
+    this.resize()
     UI.showHud(this.L)
-    UI.banner('LEVEL ' + n, '#ffffff', 1.3)
+    UI.banner(raid ? '45 SECOND RAID' : 'HOLD THE LINE', '#ffffff', 1.3)
     Sound.setMusic('play')
     Portal.gameplay(true)
     this.firstCrate = null; this.firstGate = null; this.hintT = 0
@@ -294,7 +373,7 @@ const Game = {
   },
   quit() {
     // Coins from kills are kept when leaving a level early.
-    if (this.run && !this.run.won) { Save.d.coins += this.run.coins; Save.d.kills += this.run.kills; Save.write() }
+    if (this.run && !this.run.raid && !this.run.won) { Save.d.coins += this.run.coins; Save.d.kills += this.run.kills; Save.write() }
     this.levelEnded(); this.toMenu()
   },
   levelEnded() { Portal.levelsThisVisit++ },
@@ -333,6 +412,8 @@ const Game = {
       const s = alive[i]
       s.ox = (col - (inRow - 1) / 2) * 1.15 + (row % 2 ? 0.2 : 0); s.oz = row * 1.25
       const tx = this.squadX + s.ox, tz = SQUAD_Z + s.oz
+      s.striding = !snap && Math.abs(tx-s.x) > .065
+      if (s.striding) s.stride = (s.stride || 0) + dt*Chars.clipLen('strafe')*2.35
       if (snap) { s.x = tx; s.z = tz } else { s.x = U.damp(s.x, tx, 16, dt); s.z = U.damp(s.z, tz, 10, dt) }
       // Muzzle follows the gunner; the exact offset comes from the drawn gun (Ents.renderSquad).
       s.mx = s.x + s.mdx; s.my = s.mdy; s.mz = s.z + s.mdz
@@ -376,11 +457,11 @@ const Game = {
     const r = U.rng(n * 9301 + 49297), R = (a, b) => a + r() * (b - a)
     const dur = n === 1 ? 40 : Math.min(46 + n * 2.5, 66)
     const hpMul = Math.pow(1.155, n - 1)
-    const count = n === 1 ? 16 : Math.round(30 * Math.pow(1.16, n - 1))
+    const count = n === 1 ? 20 : Math.min(380, Math.round(33 * Math.pow(1.16, n - 1)))
     const ev = []
     const runnerFrac = n >= 2 ? Math.min(0.34, 0.12 + 0.04 * (n - 2)) : 0
     const sprintFrac = n >= 4 ? Math.min(0.16, 0.05 + 0.015 * (n - 4)) : 0
-    const start = n === 1 ? 2.5 : 1, end = dur - 6
+    const start = 0.4, end = dur - 6
     const waves = Math.max(5, Math.round((end - start) / 4.2))
     const w = []
     let wsum = 0
@@ -398,16 +479,28 @@ const Game = {
         else if (pat === 'v') x = cx + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * 0.8
         else x = R(-4.8, 4.8)
         const q = r()
-        ev.push({ t: tk + dt, k: 'z', type: q < sprintFrac ? 3 : q < sprintFrac + runnerFrac ? 1 : 0, x: U.clamp(x, -5, 5) })
+        ev.push({ t: tk + Math.min(dt, (end - start) / waves), k: 'z', type: q < sprintFrac ? 3 : q < sprintFrac + runnerFrac ? 1 : 0, x: U.clamp(x, -5, 5) })
       }
     }
-    const brutes = n >= 3 ? Math.round(1 + (n - 3) * 1.2) : 0
+    const brutes = n >= 3 ? Math.min(28, Math.round(1 + (n - 3) * 1.2)) : 0
     for (let i = 0; i < brutes; i++) ev.push({ t: start + (end - start) * (0.25 + 0.7 * (i + R(0, 0.8)) / Math.max(1, brutes)), k: 'z', type: 2, x: R(-3.2, 3.2) })
+    // An immediate target, then two telegraphed breaches from the sidewalks.
+    for (const [x,z] of [[0,-14],[-3.6,-20],[3.8,-24],[-1.6,-28]]) {
+      ev.push({ t:0, k:'z', type:0, x, z })
+    }
+    for (const [i,t] of [dur*.27, dur*.72].entries()) {
+      const side = (n+i)%2 ? -1 : 1
+      ev.push({ t:t-1.7, k:'warning', side })
+      for (let j=0; j<Math.min(5,2+Math.floor(n/3)); j++) {
+        ev.push({ t:t+j*.4, k:'z', type:n>3 && !j ? 3 : 1, x:side*5.4, z:-13-j*2 })
+      }
+    }
+    ev.push({t:dur-3, k:'warning', side:0})
     // Reward crates rolling down the sides of the street.
     const hits = () => Math.round((8 + 4.5 * n + n * n * 0.15) * R(0.85, 1.15))
     if (n === 1) {
       ev.push({ t: 0.2, k: 'crate', x: 1.6, z: -34, reward: 'weapon', hits: 5 })
-      ev.push({ t: 12, k: 'crate', x: -3.2, z: -56, reward: 'shooter', hits: 10 })
+      ev.push({ t: 10, k: 'crate', x: -3.2, z: -56, reward: 'shooter', hits: 10 })
       ev.push({ t: 24, k: 'crate', x: 3.2, z: -56, reward: 'rate', hits: 12 })
     } else {
       const pool = ['rate', 'damage', 'shooter', 'heal', 'grenade', 'rate', 'damage', 'weapon', 'grenade']
@@ -433,30 +526,49 @@ const Game = {
     for (const c of ev) if (c.k === 'crate' && c.z <= -55) for (const t of gt) if (Math.abs(c.t - t) < 3.5) c.t = t + 3.5
     ev.sort((a, b) => a.t - b.t)
     return {
-      n, dur, ev, hpMul, bossHp: Math.round(Math.min(110 * Math.pow(1.9, n - 1), 450 * Math.pow(1.26, n - 1))), spdMul: Math.min(1.3, 1 + 0.025 * (n - 1)),
+      n, dur, ev, hpMul: n === 1 ? .78 : hpMul, bossHp: Math.round(Math.min(110 * Math.pow(1.9, n - 1), 450 * Math.pow(1.26, n - 1))), spdMul: Math.min(1.3, 1 + 0.025 * (n - 1)),
       bossName: BOSS_NAMES[(n - 1) % BOSS_NAMES.length], minionT: n >= 2 ? Math.max(1.3, 3.6 - 0.12 * n) : 0,
       throwGap: Math.max(2.2, 5 - 0.2 * n),
     }
   },
 
   // ---------------- simulation ----------------
+  overdrive() {
+    const r = this.run
+    if (!Input.enabled || this.state !== 'play' || r.bossKilled || r.charge < 100 || r.boost > 0) return
+    r.boost = 4
+    r.notified = false
+    r.charge = 0
+    Sound.rack()
+    UI.banner('OVERDRIVE', '#99f6ff', .85)
+    for (const s of this.squad) if (s.alive) s.fireT = 0
+  },
+
   step(h) {
+    if (this.state !== 'play') return
     const L = this.L, run = this.run
     this.t += h
+    if (run.raid && this.t >= L.dur) { this.finishRaid(true); return }
     World.update(h, this.clock)
 
     // Timeline.
     while (this.ev < L.ev.length && L.ev[this.ev].t <= this.t) {
       const e = L.ev[this.ev++]
       if (e.k === 'z') this.pending.push(e)
+      else if (e.k === 'warning') {
+        run.alert = e.side
+        run.alertEnd = this.t + 1.7
+        Sound.signal(e.side)
+        World.flash = 1.8
+      }
       else if (e.k === 'crate') { const c = Ents.makeCrate(e.x, e.z, e.reward, e.hits); if (!this.firstCrate) this.firstCrate = c }
       else if (e.k === 'gate') { const g = Ents.makeGate(-56, e.left, e.right); if (!this.firstGate) this.firstGate = g }
     }
     while (this.pending.length) {
       const e = this.pending[0]
-      const zb = Ents.spawnZombie(e.type, e.x, -44 - Math.random() * 4, L.hpMul)
+      const zb = Ents.spawnZombie(e.type, e.x, e.z ?? (-36 - Math.random() * 5), L.hpMul)
       if (!zb) break
-      zb.speed *= L.spdMul
+      zb.speed = run.raid ? ZTYPES[e.type].speed*1.12 : zb.speed*L.spdMul
       this.pending.shift()
     }
 
@@ -468,17 +580,45 @@ const Game = {
     this.layoutSquad(h)
 
     // Shooting.
-    const W = WEAPONS[run.wpn], interval = W.rate / run.rateMul
+    run.boost = Math.max(0, run.boost-h)
+    if (!run.boost && !run.bossKilled) run.charge = Math.min(100, run.charge + h*4)
+    if (run.charge === 100 && !run.notified) {
+      run.notified = true
+      Sound.rack()
+      if (!UI.hintText && !run.taught && (run.raid || run.n <= 2)) {
+        run.taught = true
+        UI.hint(Input.touchUI ? 'Tap Overdrive for rapid fire' : 'Space for 4 seconds of rapid fire', false, 2.5)
+      }
+    }
+    const W = WEAPONS[run.wpn], interval = W.rate / run.rateMul / (run.boost ? 1.85 : 1)
     let fired = 0
     for (const s of this.squad) {
       if (!s.alive) continue
       s.fireT -= h
       while (s.fireT <= 0) { Bullets.fire(s, run.wpn, run.dmgMul); s.fireT += interval; fired++ }
     }
-    if (fired) Sound.shot(W.snd, fired, this.squadX)
+    if (fired) {
+      Sound.shot(W.snd, fired, this.squadX)
+      if (!W.flame) World.muzzle(this.squadX, W.recoil, run.boost)
+      if (W.recoil >= 1) FX.shake = Math.max(FX.shake, .11*W.recoil)
+    }
     Sound.flame(W.flame && this.aliveCount() ? 1 : 0)
 
     this.updateZombies(h)
+    if (this.state !== "play") return
+    // A gun barrel can extend past a flanking attacker. Clear that blind spot
+    // with a short, automatic rifle-butt strike, once per gunner per cooldown.
+    for (const s of this.squad) {
+      if (!s.alive || this.t < (s.bashAt || 0)) continue
+      const z = Ents.live.find(z => (z.x-s.x)**2 + (z.z-s.z)**2 < (z.r+1.02)**2)
+      if (!z) continue
+      s.bashAt = this.t + 1.75
+      s.recoil = 1
+      z.state = 'walk'
+      z.z = Math.min(z.z, s.z-1)
+      this.hitZombie(z, 2.3*run.dmgMul, 2.6, 0)
+      Sound.attack()
+    }
     Ents.updateDying(h)
     Grid.build(Ents.live)
     this.sepFlip = !this.sepFlip
@@ -492,8 +632,20 @@ const Game = {
     FX.update(h)
     this.tutorial(h)
     if (run.comboT > 0) { run.comboT -= h; if (run.comboT <= 0) { run.combo = 0; UI.combo(0) } }
+    run.beat -= h
+    if (run.beat <= 0 && !run.bossKilled) {
+      const danger = Ents.live.some(z => z.z > -6) || Ents.rocks.length
+      if (danger || run.alertEnd > this.t) Sound.heartbeat()
+      run.beat = danger ? .52 : .86
+    }
     this.groanT -= h
-    if (this.groanT <= 0) { this.groanT = U.rand(1.4, 3.2); if (Ents.live.length) Sound.groan(Math.random() < 0.5) }
+    if (this.groanT <= 0) {
+      let nearest = null
+      for (const z of Ents.live) if (!nearest || z.z > nearest.z) nearest = z
+      const close = nearest && nearest.z > -10
+      this.groanT = close ? U.rand(.85,1.6) : U.rand(1.6,3.2)
+      if (nearest) Sound.groan(!close, U.clamp((nearest.x-this.squadX)*.2,-.85,.85))
+    }
   },
 
   updateZombies(h) {
@@ -519,7 +671,8 @@ const Game = {
         continue
       }
       // Walking: straight down the street, then homing in on the nearest gunner.
-      const v = zb.speed
+      // Lurch forward on the planted foot. Animation and translation share the same rate.
+      const v = zb.speed * (zb.type === 0 ? 1 + .16*Math.sin(zb.animT*6.2) : 1)
       let dirx = 0, dirz = 1
       const s = this.nearestSoldier(zb.x, zb.z)
       if (s && zb.z > -18) {
@@ -560,7 +713,7 @@ const Game = {
 
   hitZombie(zb, dmg, knock, w) {
     if (!zb.alive) return
-    zb.hp -= dmg; zb.flash = w === FLAME ? Math.max(zb.flash, 0.02) : 0.06
+    zb.hp -= dmg; zb.flash = w === FLAME ? Math.max(zb.flash, 0.02) : 0.11
     if (zb.state !== 'attack') zb.z -= knock * (zb.type === 2 ? 0.25 : 1)
     if (w === FLAME) zb.burn = 0.8
     zb.acc += dmg
@@ -576,12 +729,13 @@ const Game = {
     Sound.kill()
     if (noCoin) return
     const run = this.run
+    if (!run.boost) run.charge = Math.min(100, run.charge + 5)
     run.kills++; run.coins += zb.coin
     run.combo++; run.comboT = 1.6
     if (run.combo > run.bestCombo) run.bestCombo = run.combo
     UI.combo(run.combo)
-    if (run.combo % 15 === 0) { const b = run.combo / 15 * 3; run.coins += b; UI.banner(run.combo + ' KILL STREAK! +' + b, '#ffd23a', 1); Sound.combo(run.combo) }
-    if (zb.type === 2 || Math.random() < 0.25) UI.floatText('+' + zb.coin, zb.x, 2.4 * zb.scale, zb.z, '#ffd23a', 1, true)
+    if (run.combo % 15 === 0 && !run.raid) { const b = run.combo / 15 * 3; run.coins += b; UI.banner(run.combo + ' KILL STREAK! +' + b, '#ffd23a', 1); Sound.combo(run.combo) }
+    if (!run.raid && (zb.type === 2 || Math.random() < 0.25)) UI.floatText('+' + zb.coin, zb.x, 2.4 * zb.scale, zb.z, '#ffd23a', 1, true)
     if (zb.type === 2) { FX.coins(zb.x, 1.5, zb.z, 6); Sound.coin() }
   },
 
@@ -697,9 +851,25 @@ const Game = {
       return
     }
     b.yaw = U.damp(b.yaw, Math.atan2(this.squadX - b.x, SQUAD_Z - b.z) * 0.8, 3, h)
-    const speed = Math.min(1.5, 0.9 + 0.05 * n)
+    if (!b.enraged && b.hp <= b.max*.45) {
+      b.enraged = true
+      b.throwT = Math.min(b.throwT,.45)
+      UI.banner('FRENZY', '#ff643c', 1)
+      Sound.roar()
+      World.flash = 2
+    }
+    const speed = Math.min(1.5, 0.9 + 0.05 * n) * (b.enraged ? 2.4 : 1.45)
     if (b.state === 'walk') {
-      if (b.z < BOSS_STOP) { b.z = Math.min(BOSS_STOP, b.z + speed * h); b.animT += h * speed / (0.88 * b.scale) }
+      if (b.z < BOSS_STOP) {
+        b.z = Math.min(BOSS_STOP, b.z + speed * h)
+        const previous = b.animT
+        b.animT += h * speed / (0.88 * b.scale)
+        if (Math.floor(previous*2) !== Math.floor(b.animT*2)) {
+          const weight = U.clamp(1+b.z/46,.12,1)
+          FX.shake = Math.max(FX.shake, .18*weight)
+          Sound.stomp(weight)
+        }
+      }
       else { b.state = 'smash'; b.actT = 0; b.hitDone = false }
       b.x = U.clamp(b.x + U.clamp(this.squadX - b.x, -1, 1) * 0.5 * h, -3.5, 3.5)
       b.throwT -= h
@@ -712,11 +882,15 @@ const Game = {
         if (tgt) {
           const p = Ents.bossHand(this._hv || (this._hv = new T.Vector3()))
           Ents.throwRock(p.x, p.y, p.z, tgt.x + U.rand(-0.3, 0.3), tgt.z, 1.4)
+          if (b.enraged && n >= 2) {
+            const second = tgt.x > 0 ? tgt.x-3.3 : tgt.x+3.3
+            Ents.throwRock(p.x,p.y,p.z,second,tgt.z,1.72)
+          }
           Sound.whoosh()
           if (!(Save.d.tut & 8)) { Save.d.tut |= 8; UI.hint('Move to dodge the rocks!', false, 3) }
         }
       }
-      if (b.actT >= Chars.clipLen('throw')) { b.state = 'walk'; b.throwT = L.throwGap * U.rand(0.85, 1.15) }
+      if (b.actT >= Chars.clipLen('throw')) { b.state = 'walk'; b.throwT = L.throwGap * (b.enraged ? .62 : 1) * U.rand(0.85, 1.15) }
     } else if (b.state === 'smash') {
       // At the line: heavy claw swipes.
       b.actT += h * 1.15
@@ -760,7 +934,7 @@ const Game = {
       for (let i = Ents.live.length - 1; i >= 0; i--) this.killZombie(Ents.live[i], true)
       this.pending.length = 0
       for (const r of Ents.rocks.slice()) Ents.removeRock(r)
-      for (const s of this.squad) if (s.alive) s.pose = 'dance'
+      for (const s of this.squad) if (s.alive) s.pose = 'idle'
       this.slow = 0.5; setTimeout(() => { this.slow = 1 }, 700)
     }
   },
@@ -771,7 +945,17 @@ const Game = {
       const p = Math.min(1, r.t / r.dur)
       r.m.position.set(U.lerp(r.x0, r.x1, p), U.lerp(r.y0, 0.6, p) + Math.sin(p * Math.PI) * 4, U.lerp(r.z0, r.z1, p))
       r.m.rotation.x += h * 8; r.m.rotation.z += h * 5
+      const threatened = this.squad.some(s => s.alive && (s.x-r.x1)**2+(s.z-r.z1)**2 < 2.25)
+      if (threatened && r.dur-r.t < .38) r.close = true
       if (p >= 1) {
+        if (r.close && !threatened) {
+          const run = this.run
+          if (run.boost) run.boost += .75
+          else run.charge = Math.min(100,run.charge+25)
+          run.coins += 4
+          UI.banner('CLOSE CALL  +4', '#96f9ff', .8)
+          Sound.rack()
+        }
         FX.explosion(r.x1, 0.6, r.z1, 0.9); Sound.explode(false)
         for (const s of this.squad) if (s.alive && (s.x - r.x1) ** 2 + (s.z - r.z1) ** 2 < 1.5 * 1.5) this.damageSoldier(s, 40)
         Ents.removeRock(r)
@@ -783,8 +967,8 @@ const Game = {
   tutorial(h) {
     this.hintT += h
     if (!(Save.d.tut & 1) && Input.moved > 60 && this.hintT > 1.5) { Save.d.tut |= 1; UI.hint(null) }
-    if ((Save.d.tut & 1) && !(Save.d.tut & 2) && this.firstCrate && this.firstCrate.alive && this.firstCrate.z > -30 && UI.hintText !== 'crate') UI.hint('Shoot the crate before it rolls past!', false, 0, 'crate')
-    if ((Save.d.tut & 3) === 3 && !(Save.d.tut & 4) && this.firstGate && this.firstGate.alive && this.firstGate.z > -30 && UI.hintText !== 'gate') UI.hint('Fire through gates to multiply bullets', false, 0, 'gate')
+    if ((Save.d.tut & 1) && !(Save.d.tut & 2) && this.firstCrate && this.firstCrate.alive && this.firstCrate.z > -30 && UI.hintText !== 'crate') UI.hint('Line up with crates for supplies', false, 0, 'crate')
+    if ((Save.d.tut & 3) === 3 && !(Save.d.tut & 4) && this.firstGate && this.firstGate.alive && this.firstGate.z > -30 && UI.hintText !== 'gate') UI.hint('×2 doubles shots · Cross +1 to recruit', false, 0, 'gate')
   },
 
   // ---------------- end of level ----------------
@@ -819,6 +1003,7 @@ const Game = {
   },
   lose() {
     if (this.state !== 'play') return
+    if (this.run.raid) { this.finishRaid(false); return }
     this.state = 'dead'
     this.slow = 1
     Sound.flame(0); Sound.lose()

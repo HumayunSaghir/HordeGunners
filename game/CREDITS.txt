@@ -1,6 +1,6 @@
 HORDE GUNNERS - CREDITS
 
-Original game: design, code, levels, effects and interface made for this game.
+Original game: design, code, levels, custom infected meshes, effects and interface made for this game.
 
 3D models - CC0 1.0 (public domain)
   Human characters (Universal Base Characters) - Quaternius - https://quaternius.itch.io/universal-base-characters

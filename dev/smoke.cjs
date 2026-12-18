@@ -9,7 +9,7 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); watch(p, errs)
   const t0 = Date.now()
   await p.goto(url()); await ready(p)
-  ok('loads to the menu', true, ((Date.now() - t0) / 1000).toFixed(1) + ' s (software renderer)')
+  ok('loads to the menu', true, ((Date.now() - t0) / 1000).toFixed(1) + ' s')
   ok('menu visible, HUD hidden', await p.evaluate(() => !U.$('#menu').hidden && U.$('#hud').hidden))
   ok('loading screen removed', await p.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 5000 }).then(() => true, () => false))
   await p.click('#bPlay', { force: true })
@@ -22,10 +22,11 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   await p.keyboard.down('ArrowLeft'); await p.waitForTimeout(1200); await p.keyboard.up('ArrowLeft')
   const x2 = await p.evaluate(() => Game.squadX)
   ok('D moves right, Left arrow moves left', x1 > x0 + 0.5 && x2 < x1 - 0.5, [x0, x1, x2].map(v => v.toFixed(2)).join(' → '))
-  // Mouse drag.
-  await p.mouse.move(640, 500); await p.mouse.down(); await p.mouse.move(500, 500, { steps: 8 }); await p.mouse.up()
+  // Drag away from the closest curb.
+  const direction = x2 < 0 ? 1 : -1
+  await p.mouse.move(640, 500); await p.mouse.down(); await p.mouse.move(640 + direction*140, 500, { steps: 8 }); await p.mouse.up()
   const x3 = await p.evaluate(() => Game.squadX)
-  ok('mouse drag moves the squad', x3 < x2 - 0.5, x3.toFixed(2))
+  ok('mouse drag moves the squad', (x3-x2)*direction > 0.5, x3.toFixed(2))
   // Pause and resume.
   await p.keyboard.press('KeyP'); const s1 = await p.evaluate(() => Game.state + '/' + UI.current)
   await p.keyboard.press('KeyP'); const s2 = await p.evaluate(() => Game.state)
@@ -62,7 +63,7 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
     }
     return seen.join(',') + ' tut=' + Save.d.tut
   })
-  ok('level-1 hints: crate then gate', /crate,gate/.test(hints), hints)
+  ok('level-1 hints: crate then gate', /crate,(?:Space for 4 seconds of rapid fire,)?gate/.test(hints), hints)
   // Three levels with the scripted player.
   await p.evaluate(BOT)
   await p.evaluate(() => { Object.assign(Save.d, { squad: 2 }); Game.toMenu(); Game.start(1) })

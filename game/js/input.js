@@ -18,6 +18,7 @@ const Input = {
     window.addEventListener('keydown', e => {
       if (blockKeys.has(e.code)) e.preventDefault()
       if (!this.enabled) return
+      if (e.code === 'Space' && !e.repeat) Game.overdrive()
       if (e.code === 'KeyP' || e.code === 'Escape') {
         // One physical press toggles pause exactly once: key repeats are ignored and the event is not
         // passed on, so the pause menu that just opened can't see the same press and close again.
@@ -57,7 +58,7 @@ const Input = {
     document.addEventListener('touchmove', e => {
       if (e.touches.length > 1) { e.preventDefault(); return }
       // Allow finger scrolling only inside lists that really scroll.
-      const sc = e.target.closest && e.target.closest('.scroll')
+      const sc = e.target.closest && e.target.closest('.scroll,.panel')
       if (!sc || sc.scrollHeight <= sc.clientHeight) e.preventDefault()
     }, { passive: false })
     for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false })

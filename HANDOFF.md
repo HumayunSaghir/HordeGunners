@@ -50,7 +50,19 @@ Store art: `node dev/cover.cjs 1920x1080 store/cover-1920x1080.jpg left`, then `
 
 Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 
-## Last results (18 Dec 2026)
+## Character and combat revision
+
+- The infected geometry is generated in dev/bake/infected.js. Bake it together with the animations using the character command above. The rig and source motions use the Quaternius assets.
+- The daily raid rotates at midnight UTC. Everyone starts with two riflemen. The first survival each day pays 75 coins. Scores are personal records.
+- Run node dev/raid.cjs for phone and tablet checks. Pass --webkit after installing Playwright WebKit for a second browser engine.
+- A dodge in the last 380 ms of a rock attack earns four coins and adds charge or extends an active Overdrive.
+
+- Use Space or tap Overdrive for four seconds of rapid fire at full charge. Time and kills build charge. Close-range strikes clear enemies inside the muzzle.
+- Directional warnings precede runner attacks. The boss enters frenzy at 45% health and adds a second landing zone from level 2.
+- `node dev/combat.cjs` checks rapid fire, pause, frenzy, reset and responsive menus.
+- Old store material is pending replacement after gameplay review.
+
+## Earlier build results (before the combat revision)
 - All tests pass, with no console errors.
 - Perf (Intel UHD laptop): about 54 fps on Medium during a stress test with 126 zombies on screen; about 57 fps in phone emulation with 89 zombies. Auto quality starts at Medium and steps down by itself on slow devices.
 - Balance (scripted player that buys upgrades): levels 1–11 on the first try, the first retries at about level 12. Levels last 60–100 s, and boss fights last 15–30 s.

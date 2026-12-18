@@ -4,6 +4,7 @@
 // - simplified skinned meshes (zombie, soldier, boss variants) with a body-part code per vertex,
 // - per-frame bone matrices for the chosen animations (23 bones, fingers folded into the hands).
 // Result goes to window.__out; dev/bake/bake.cjs writes it to game/js/assets-chars.js.
+import { infected } from './infected.js'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js'
@@ -12,10 +13,9 @@ import * as BGU from 'three/addons/utils/BufferGeometryUtils.js'
 const Q = new URLSearchParams(location.search)
 const L = new GLTFLoader()
 const load = u => L.loadAsync(u)
-const [male, female, a1, a2, hBuzz, hLong, hParted, brows] = await Promise.all([
-  '/assets-src/chars/Superhero_Male_FullBody.gltf', '/assets-src/chars/Superhero_Female_FullBody.gltf',
-  '/assets-src/anims/UAL1_Standard.glb', '/assets-src/anims/UAL2_Standard.glb',
-  '/assets-src/hair/Hair_Buzzed.gltf', '/assets-src/hair/Hair_Long.gltf', '/assets-src/hair/Hair_SimpleParted.gltf', '/assets-src/hair/Eyebrows_Regular.gltf'].map(load))
+const [male,a1,a2] = await Promise.all([
+  '/assets-src/chars/Superhero_Male_FullBody.gltf',
+  '/assets-src/anims/UAL1_Standard.glb', '/assets-src/anims/UAL2_Standard.glb'].map(load))
 const allClips = [...a1.animations, ...a2.animations]
 
 // Reduced skeleton: fingers and leaf bones fold into their hand/foot.
@@ -115,7 +115,6 @@ const merge = gs => BGU.mergeGeometries(gs)
 
 // Bind-pose bone world positions for placing gear.
 const bodyMale = skinnedParts(male).find(m => /SuperHero/i.test(m.name))
-const bodyFemale = skinnedParts(female).find(m => /SuperHero/i.test(m.name))
 const bindPos = name => { const b = bodyMale.skeleton.bones.find(b => b.name === name); return new THREE.Vector3().setFromMatrixPosition(b.matrixWorld) }
 console.log('bind head', bindPos('Head').toArray().map(v => v.toFixed(2)), 'spine3', bindPos('spine_03').toArray().map(v => v.toFixed(2)), 'hand_r', bindPos('hand_r').toArray().map(v => v.toFixed(2)), 'pelvis', bindPos('pelvis').toArray().map(v => v.toFixed(2)))
 
@@ -129,7 +128,7 @@ function body(gltf, bodyMesh) {
   }
   return merge(gs)
 }
-const maleBody = body(male, bodyMale), femaleBody = body(female, bodyFemale)
+const maleBody = body(male, bodyMale)
 
 // Soldier gear built from primitives around bind-pose bones.
 function gearMale() {
@@ -149,12 +148,24 @@ function gearMale() {
   const bp = new THREE.BoxGeometry(0.3, 0.34, 0.13); bp.translate(sp3.x, sp3.y - 0.06, sp3.z - 0.2); gs.push(rigid(bp, 'spine_03', 9))
   // Goggles band on helmet.
   const gg = new THREE.BoxGeometry(0.2, 0.05, 0.06); gg.translate(head.x, head.y + 0.13, head.z + 0.15); gs.push(rigid(gg, 'Head', 10))
+  for(const s of [-1,1]){
+    const strap=new THREE.BoxGeometry(.044,.35,.035)
+    strap.translate(s*.099,1.25,-.267)
+    gs.push(rigid(strap,'spine_03',13))
+    const ear=new THREE.SphereGeometry(.048,8,6)
+    ear.scale(.6,1.24,1); ear.translate(s*.117,1.652,-.018)
+    gs.push(rigid(ear,'Head',13))
+    const thigh=new THREE.BoxGeometry(.067,.156,.143)
+    thigh.translate(s*.202,.835,-.044)
+    gs.push(rigid(thigh,s>0?'thigh_l':'thigh_r',9))
+  }
+  for(let i=0;i<4;i++){
+    const web=new THREE.BoxGeometry(.303,.016,.02)
+    web.translate(0,1.134+i*.063,-.277)
+    gs.push(rigid(web,'spine_03',10))
+  }
   return gs
 }
-// Hair needs every vertex skinned to the head.
-const hair = (g) => rigid(hairGeo(g), 'Head', 8)
-
-const TRI_LO = +(Q.get('lo') || 1600), TRI_HI = +(Q.get('hi') || 5200)
 const out = { bones: KEEP, meshes: {}, clips: {}, fps: 24 }
 function pack(name, geo) {
   geo.computeVertexNormals()
@@ -169,19 +180,15 @@ function pack(name, geo) {
 }
 function b64(ta) { const u = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s) }
 
-// Simplify bodies first, then add hair/gear (already light).
-const zMaleLo = simplify(maleBody, TRI_LO), zFemLo = simplify(femaleBody, TRI_LO), maleHi = simplify(maleBody, TRI_HI)
-const hb = hair(hBuzz), hl = simplify(hair(hLong), 500), hp = hair(hParted)
-console.log('hair tris', hb.index.count / 3, hl.index.count / 3, hp.index.count / 3)
-pack('zombieA', merge([zMaleLo, simplify(hb, 120)]))
-pack('zombieB', merge([zFemLo, hl]))
-pack('zombieC', merge([zMaleLo, simplify(hp, 200)]))
-pack('soldier', merge([maleHi, ...gearMale()]))
-pack('boss', maleHi)
+for (let i=0; i<3; i++) pack('zombie'+'ABC'[i],infected(THREE, KEEP, i, false))
+pack('brute', infected(THREE, KEEP, 3, false))
+pack('stalker', infected(THREE, KEEP, 4, true))
+pack('boss', infected(THREE, KEEP, 3, true))
+pack('soldier', merge([simplify(maleBody,5200), ...gearMale()]))
 
 // Animations: bone matrices in model space, per frame.
 const CLIPS = { zwalk: ['Zombie_Walk_Fwd_Loop', 1], zrun: ['Jog_Fwd_Loop', 1], zsprint: ['Sprint_Loop', 1], zscratch: ['Zombie_Scratch', 1], zidle: ['Zombie_Idle_Loop', 1], death: ['Death01', 0], hit: ['Hit_Chest', 0],
-  knock: ['Hit_Knockback', 0], throw: ['OverhandThrow', 0], aim: ['Pistol_Aim_Neutral', 1], shoot: ['Pistol_Shoot', 0], idle: ['Idle_Loop', 1], dance: ['Dance_Loop', 1], yes: ['Yes', 0], punch: ['Punch_Cross', 0] }
+  knock: ['Hit_Knockback', 0], throw: ['OverhandThrow', 0], aim: ['Pistol_Aim_Neutral', 1], shoot: ['Pistol_Shoot', 0], idle: ['Idle_Loop', 1], limp: ['Zombie_Walk_Fwd_Loop', 1], strafe: ['Pistol_Aim_Neutral', 1], punch: ['Punch_Cross', 0] }
 const rig = male.scene, mixer = new THREE.AnimationMixer(rig)
 const bones = KEEP.map(n => bodyMale.skeleton.bones.find(b => b.name === n))
 const inv = KEEP.map(n => bodyMale.skeleton.boneInverses[bodyMale.skeleton.bones.findIndex(b => b.name === n)])
@@ -192,13 +199,45 @@ let start = 0
 for (const [key, [clipName, loop]] of Object.entries(CLIPS)) {
   const clip = allClips.find(c => c.name === clipName)
   if (!clip) { console.log('missing clip', clipName); continue }
-  mixer.stopAllAction(); const act = mixer.clipAction(clip); act.reset().play()
+  mixer.stopAllAction(); const act = mixer.clipAction(clip); act.reset(); if(!loop) { act.setLoop(THREE.LoopOnce,1); act.clampWhenFinished=true } act.play()
   const nf = Math.max(2, Math.round(clip.duration * out.fps) + (loop ? 0 : 1))
   for (let f = 0; f < nf; f++) {
     const t = loop ? (f / nf) * clip.duration : Math.min(clip.duration, f / out.fps)
     mixer.setTime(t); rig.updateMatrixWorld(true)
+    const phase = 2*Math.PI*f/nf
+    // Pose offsets in model space, pivoted at the animated joints. Apply
+    // parent turns to descendants as well so hands stay attached to arms.
+    const offsets = KEEP.map(()=>new THREE.Matrix4())
+    function turn(index,end,x,y,z){
+      const p = new THREE.Vector3().setFromMatrixPosition(bones[index].matrixWorld).applyMatrix4(bindInv)
+      const rotation = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x,y,z))
+      const move = new THREE.Matrix4().makeTranslation(p.x,p.y,p.z).multiply(rotation)
+        .multiply(new THREE.Matrix4().makeTranslation(-p.x,-p.y,-p.z))
+      for(let i=index;i<=end;i++)offsets[i].multiply(move)
+    }
+    const wave=Math.sin(phase), snap=Math.pow(Math.max(0, Math.sin(phase*2)),8)
+    if (['zrun','zsprint','zwalk','limp','zidle'].includes(key)){
+      const run=key==='zrun'||key==='zsprint', limp=key==='limp', idle=key==='zidle'
+      turn(2,14,run?.32+.08*wave:.09+.08*snap,.12*wave,limp?-.22+.12*wave:.06*wave)
+      turn(5,6,run?-.42:idle?-.62+.13*snap:-.34+.23*snap,.15*Math.sin(phase*2),limp?.42:.14*Math.cos(phase))
+      if(run){
+        turn(8,10,-.55+.3*wave,0,.18)
+        turn(12,14,.16,.12,-.29)
+        turn(13,14,.51,0,0)
+      }else if(!idle){
+        turn(8,10,.25+.12*wave,0,.09)
+        turn(12,14,limp?.72:-.18+.12*wave,0,-.18)
+      }
+    }
+    if(key==='strafe'){
+      for(const [i,s] of [[15,1],[19,-1]]){
+        turn(i,i+3,.09*s*wave,0,.32*s*wave)
+        turn(i+1,i+3,.32*Math.max(0,s*Math.cos(phase)),0,0)
+      }
+      turn(2,14,.09,0,.045*wave)
+    }
     for (let b = 0; b < bones.length; b++) {
-      M.multiplyMatrices(bones[b].matrixWorld, inv[b]); M.premultiply(bindInv); M.multiply(bind)
+      M.multiplyMatrices(bones[b].matrixWorld, inv[b]); M.premultiply(bindInv); M.multiply(bind); M.premultiply(offsets[b])
       const e = M.elements // column-major; store 3 rows (12 floats): rows of the 3x4
       frames.push(e[0], e[4], e[8], e[12], e[1], e[5], e[9], e[13], e[2], e[6], e[10], e[14])
     }

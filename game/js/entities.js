@@ -8,7 +8,7 @@
 const ZTYPES = [
   { name: 'Walker', hp: 4, speed: 1.75, dmg: 8, atk: 1.1, coin: 1, r: 0.48, scale: 1.18, sx: 1, anim: 'zwalk', nat: 0.88, steer: 1.4 },
   { name: 'Runner', hp: 2.4, speed: 3.5, dmg: 6, atk: 0.95, coin: 1, r: 0.44, scale: 1.1, sx: 1, anim: 'zrun', nat: 3.0, steer: 2.4 },
-  { name: 'Brute', hp: 30, speed: 1.25, dmg: 22, atk: 1.5, coin: 5, r: 0.95, scale: 1.75, sx: 1.3, anim: 'zwalk', nat: 0.88, steer: 0.9 },
+  { name: 'Brute', hp: 30, speed: 1.25, dmg: 22, atk: 1.5, coin: 5, r: 0.95, scale: 1.75, sx: 1.04, anim: 'zwalk', nat: 0.88, steer: 0.9 },
   { name: 'Sprinter', hp: 3.2, speed: 5.4, dmg: 7, atk: 0.85, coin: 2, r: 0.44, scale: 1.08, sx: 1, anim: 'zsprint', nat: 5.6, steer: 3.2 },
 ]
 // Squad ring colours: a bright marker under each gunner.
@@ -31,7 +31,7 @@ const Ents = {
     const low = q === 0
     this.mat = Chars.material(low)
     this.dmat = Chars.depthMaterial()
-    this.zc = ['zombieA', 'zombieB', 'zombieC'].map(k => new Crowd(scene, k, this.zMax, this.mat, this.dmat))
+    this.zc = ['zombieA', 'zombieB', 'zombieC','brute','stalker'].map(k => new Crowd(scene, k, this.zMax, this.mat, this.dmat))
     this.sc = new Crowd(scene, 'soldier', 12, this.mat, this.dmat)
     this.bc = new Crowd(scene, 'boss', 1, this.mat, this.dmat)
     for (let i = 0; i < this.zMax; i++) this.zombies.push({ alive: false, dying: 0, id: i, look: { c0: [0, 0, 0], c1: [0, 0, 0], c2: [0, 0, 0, 8], c3: [0, 0, 0], blood: 0, glow: 1, seed: 0 } })
@@ -80,17 +80,17 @@ const Ents = {
     let zb = null
     for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
     if (!zb) return null
-    zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
+    zb.inSwing = false; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
     zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx
     zb.acc = 0; zb.numT = 0; zb.steer = t.steer; zb.burn = 0
     zb.state = 'walk'; zb.animT = Math.random() * 3; zb.atkT = 0; zb.target = null; zb.hitDone = false; zb.y = 0; zb.groanT = U.rand(1, 6)
     // Model and look.
-    zb.model = type === 2 ? (Math.random() < 0.5 ? 0 : 2) : type === 1 || type === 3 ? (Math.random() < 0.5 ? 1 : 0) : U.randi(0, 2)
+    zb.model = type === 2 ? 3 : type === 1 || type === 3 ? 1 : Math.random()<.5 ? 0 : 2
     const L = zb.look, setc = (a, hex) => { _lc.set(hex); a[0] = _lc.r; a[1] = _lc.g; a[2] = _lc.b }
-    setc(L.c0, type === 2 ? U.pick([0x8a5a2a, 0x5a6a3a, 0x3a3a3a]) : U.pick(ZSHIRT))
+    setc(L.c0, type === 2 ? 0x504638 : U.pick(ZSHIRT))
     setc(L.c1, U.pick(ZPANTS))
-    setc(L.c2, U.pick(ZSKIN))
+    setc(L.c2, type===2 ? 0xb1aa94 : U.pick(ZSKIN))
     L.c2[3] = 8 + (Math.random() < 0.5 ? 1 : 0) + (type === 2 || Math.random() < 0.25 ? 16 : 0)
     setc(L.c3, U.pick(ZHAIR))
     L.blood = Math.random(); L.glow = type === 3 ? 2.2 : type === 2 ? 1.6 : 1.1; L.seed = Math.random() * 20
@@ -120,13 +120,26 @@ const Ents = {
     const fr = this.fr
     for (const zb of this.live) {
       const t = ZTYPES[zb.type]
-      if (zb.state === 'attack') Chars.sample('zscratch', zb.atkT, fr)
-      else Chars.sample(t.anim, zb.animT, fr)
+      if (zb.state === 'attack') {
+        Chars.sample('zscratch', zb.atkT, fr)
+        if (zb.atkT < .15 && zb.frame >= 0) {
+          if (!zb.inSwing) zb.entryFrame = zb.frame
+          fr[1] = fr[0]; fr[0] = zb.entryFrame; fr[2] = zb.atkT/.15
+        }
+        zb.inSwing = zb.atkT < .15
+      }
+      else Chars.sample(zb.guard ? 'zidle' : zb.limp ? 'limp' : t.anim, zb.animT, fr)
+      if (zb.state !== 'attack') zb.inSwing = false
+      zb.frame = fr[fr[2] > .5 ? 1 : 0]
       this.zc[zb.model].push(zb.x, zb.y, zb.z, zb.yaw, zb.scale, zb.sx, fr, zb.look, zb.flash > 0 ? Math.min(0.45, zb.flash * 7) : 0, zb.burn > 0 ? Math.min(1, zb.burn * 1.4) : 0)
       this.addShadow(zb.x, zb.z, zb.r * 2.2)
     }
     for (const zb of this.dying) {
       Chars.sample('death', zb.animT, fr)
+      // Blend from the last visible pose so the casualty never pops upright.
+      if (zb.frame >= 0 && zb.dying < .2) {
+        fr[1] = fr[0]; fr[0] = zb.frame; fr[2] = zb.dying/.2
+      }
       this.zc[zb.model].push(zb.x, zb.y, zb.z, zb.yaw, zb.scale, zb.sx, fr, zb.look, 0, zb.burn > 0 ? 1 : 0)
     }
     for (const c of this.zc) c.end()
@@ -134,7 +147,9 @@ const Ents = {
   updateDying(h) {
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const zb = this.dying[i]
-      zb.dying += h; zb.animT += h * 1.25
+      zb.dying += h
+      zb.animT += h * (1.06 + .12*(zb.id%4))
+      zb.z -= h * Math.max(0,1-zb.dying*3) * (zb.type === 2 ? .7 : 2.1)
       zb.burn = Math.max(0, zb.burn - h * 0.5)
       if (zb.dying > 2.1) zb.y -= h * 0.9
       if (zb.dying > 3.0) { zb.dying = 0; this.dying[i] = this.dying[this.dying.length - 1]; this.dying.pop() }
@@ -175,7 +190,8 @@ const Ents = {
       if (!s.alive) { key = 'death'; t = s.dieT * 1.2 }
       else if (s.hurtT > 0) { key = 'hit'; t = (0.3 - s.hurtT) * 1.4 }
       else if (s.pose !== 'aim') key = s.pose
-      else if (W.shootAnim && s.shootT < 0.35) { key = 'shoot'; t = s.shootT }
+      else if (s.striding) { key = 'strafe'; t = s.stride }
+      else if (wpn === 0 && s.shootT < 0.35) { key = 'shoot'; t = s.shootT }
       Chars.sample(key, t, fr)
       const y = !s.alive && s.dieT > 1.4 ? -(s.dieT - 1.4) * 0.8 : 0
       const dance = s.alive && s.pose === 'dance'
@@ -185,8 +201,8 @@ const Ents = {
       // Gun at the right hand. The model faces +z; the squad is turned to face -z, so x and z flip.
       Chars.boneMatrix('hand_r', fr[0], fr[1], fr[2], M)
       const e = M.elements, hx = s.x - e[12] * ss, hy = e[13] * ss + y, hz = s.z - e[14] * ss
-      const aiming = key === 'aim' || key === 'shoot' || key === 'hit'
-      const pitch = aiming ? -s.recoil * 0.25 : -1.1, yaw = aiming ? 0 : 0.4
+      const aiming = key === 'aim' || key === 'strafe' || key === 'shoot' || key === 'hit'
+      const pitch = aiming ? s.recoil * 0.19 : -1.1, yaw = aiming ? 0 : 0.4
       this._e.set(pitch, yaw, 0); this._q.setFromEuler(this._e)
       const back = s.recoil * 0.12
       this._v.set(hx, hy, hz + back); this._s.set(gs, gs, gs)
@@ -305,7 +321,7 @@ const Ents = {
     grd.addColorStop(0, color + 'aa'); grd.addColorStop(1, color + '44')
     g.fillStyle = grd; g.fillRect(0, 0, 256, 128)
     for (let y = 0; y < 128; y += 4) { g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, y, 256, 1) }
-    g.strokeStyle = '#ffffffcc'; g.lineWidth = 6; g.strokeRect(5, 5, 246, 118)
+    g.strokeStyle = '#ffffffcc'; g.lineWidth = 2; g.strokeRect(5, 5, 246, 118)
     g.font = '900 78px "Arial Black", "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
     g.lineWidth = 10; g.strokeStyle = 'rgba(10,20,50,0.75)'; g.strokeText(text, 128, 68)
     g.fillStyle = '#fff'; g.fillText(text, 128, 68)
@@ -316,7 +332,7 @@ const Ents = {
     const grp = new T.Group(); grp.position.z = z
     const halves = []
     for (const [side, opt] of [[-1, left], [1, right]]) {
-      const color = opt.kind === 'mul' ? '#2f86ff' : '#16c98a'
+      const color = opt.kind === 'mul' ? '#117896' : '#bb7926'
       const w = World.ROAD - 0.4, cx = side * (w / 2 + 0.2)
       const panel = new T.Mesh(new T.PlaneGeometry(w, 2.4), new T.MeshBasicMaterial({ map: this.gateLabel(opt.label, color), transparent: true, opacity: 0.9, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false }))
       panel.position.set(cx, 1.7, 0); panel.renderOrder = 3
@@ -345,7 +361,7 @@ const Ents = {
   // ---------- boss: a giant zombie ----------
   makeBoss(z, hp, name, n) {
     const look = { c0: rgb([0x3a2626, 0x2a3a2a, 0x3a3046][n % 3]), c1: rgb(0x2a2228), c2: [...rgb([0x8a7a90, 0x7a8a6a, 0x9a8070][n % 3]), 8 + 16], c3: rgb(0x1a1414), blood: 0.8, glow: 3, seed: n * 1.7 }
-    this.boss = { x: 0, z, y: 0, hp, max: hp, alive: true, name, scale: 3.7, sx: 1.22, r: 2.0, look, state: 'walk', animT: 0, actT: 0, throwT: 3, flash: 0, dying: 0, contactT: 0, released: false, yaw: 0 }
+    this.boss = { x: 0, z, y: 0, hp, max: hp, alive: true, name, scale: 3.7, sx: 1.08, r: 2.0, look, state: 'walk', animT: 0, actT: 0, throwT: 3, flash: 0, dying: 0, contactT: 0, released: false, yaw: 0 }
     return this.boss
   },
   removeBoss() { this.boss = null; this.bc.begin(); this.bc.end() },

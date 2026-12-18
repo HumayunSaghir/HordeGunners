@@ -86,6 +86,14 @@ const UI = {
     for (const c of U.$$('canvas.uicon')) Icons.draw(c.getContext('2d'), c.dataset.icon, c.width)
     const on = (id, f) => U.$(id).addEventListener('click', e => { Sound.unlock(); Sound.click(); f(e) })
     on('#bPlay', () => Game.start())
+    on('#bRaid', () => {
+      const d=Save.d, today=d.raidDay===Game.raidDay()
+      U.$('#raidBest').textContent='Best today  /  '+U.fmt(today?d.raidBest:0)
+      U.$('#raidReward').textContent=today && d.raidClaimed ? 'Reward claimed · Resets at midnight UTC' : 'First survival today earns 75 coins'
+      this.show('raid')
+    })
+    on('#raidStart', () => Game.start(3,true))
+    on('#raidBack', () => this.showMenu())
     on('#bHangar', () => this.showHangar('menu'))
     on('#bSettings', () => this.showSettings('menu'))
     on('#bCredits', () => this.show('credits'))
@@ -124,7 +132,7 @@ const UI = {
       else b.disabled = false
     })
     on('#rUpg', () => this.showHangar('results'))
-    on('#rNext', () => Game.run && Game.run.won ? Game.next() : Game.retry())
+    on('#rNext', () => Game.run?.raid ? Game.start(3,true) : Game.run && Game.run.won ? Game.next() : Game.retry())
     on('#rMenu', () => Game.toMenu())
     this.syncSound()
   },
@@ -138,13 +146,12 @@ const UI = {
 
   // ---------- screens ----------
   hideAll() {
-    for (const id of ['menu', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
+    for (const id of ['menu', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
     this.current = null
   },
   show(id) { this.hideAll(); U.$('#' + id).hidden = false; this.current = id },
   showMenu(first) {
     if (Game.state !== 'menu') { Game.toMenu(); return }
-    if (first && Game.dailyReady() && Save.d.plays > 0) { this.showDaily(); return }
     this.show('menu')
     U.$('#dBadge').hidden = !Game.dailyReady()
     U.$('#msBadge').hidden = !Game.milestonesReady()
@@ -195,7 +202,7 @@ const UI = {
   showHud(L, resumed) {
     this.hideAll()
     U.$('#hud').hidden = false
-    U.$('#hLevel').textContent = 'LEVEL ' + L.n
+    U.$('#hLevel').textContent = 'SECTOR ' + L.n
     if (!resumed) { this.combo(0); U.$('#bossbar').hidden = true; this.hint(null); this._lastCoins = -1; this._lastProg = -1; for (const f of this.floats) f.on = false }
   },
   showPause() { this.show('pause'); this.hint(null) },
@@ -251,6 +258,18 @@ const UI = {
     this.show('results')
     U.$('#bossbar').hidden = true; this.hint(null)
     const won = run.won
+    U.$('#rPair').hidden = !!run.raid
+    U.$('#rStars').hidden = !won || run.raid
+    clearInterval(this._cnt)
+    if (run.raid) {
+      U.$('#rTitle').textContent=won?'RAID SURVIVED':'RAID FAILED'
+      U.$('#rTitle').classList.toggle('red',!won)
+      U.$('#rLines').innerHTML=[['Kills',run.kills],['Best streak',run.bestCombo],[run.record?'New record':'Score',run.score],['Best today',Save.d.raidBest]]
+        .map(([k,v])=>'<div><span>'+k+'</span><span>'+U.fmt(v)+'</span></div>').join('')
+      U.$('#rTotal').textContent='+'+run.total
+      U.$('#rNext').textContent='REPLAY RAID'
+      return
+    }
     U.$('#rTitle').textContent = won ? 'LEVEL ' + run.n + ' CLEARED!' : 'SQUAD DOWN'
     U.$('#rTitle').classList.toggle('red', !won)
     const lines = [['Zombies defeated', run.kills], ['Coins from kills', '+' + run.coins]]
@@ -336,14 +355,42 @@ const UI = {
     v.x = (v.x + 1) * 0.5 * this.w; v.y = (1 - v.y) * 0.5 * this.h
     return v.z < 1
   },
-  draw(G) {
+  draw(G, frameTime = 1/60) {
     const g = this.g
     this.clearHud()
     if (G.state !== 'play' && G.state !== 'paused' && G.state !== 'dead') return
     g.setTransform(this.pr, 0, 0, this.pr, 0, 0)
     const cam = G.cam, s = this.s, run = G.run
+    const pct = Math.floor(run.charge), surge = U.$('#surge')
+    const label = run.boost ? '×1.85  ' + run.boost.toFixed(1) + 's' : pct < 100 ? pct + '%' : Input.touchUI ? 'TAP · RAPID FIRE' : 'SPACE · RAPID FIRE'
+    if (surge.lastElementChild.textContent !== label) {
+      surge.lastElementChild.textContent = label
+      surge.style.setProperty('--charge', pct+'%')
+      surge.className = run.boost ? 'live' : pct === 100 ? 'ready' : ''
+    }
+    const warning = run.alertEnd > G.t
+    const title = warning ? (run.alert < 0 ? '◀ LEFT FLANK' : run.alert ? 'RIGHT FLANK ▶' : 'BOSS INBOUND') :
+      (run.raid ? 'RAID' : 'SECTOR ' + run.n) + (G.phase === 'waves' ? '  /  ' + Math.ceil(G.L.dur-G.t) + 's' : '  /  BOSS')
+    const level = U.$('#hLevel')
+    if (title !== level.textContent) {
+      level.textContent = title
+      level.style.color = warning ? '#ff8453' : ''
+    }
+    if (warning && run.alert) {
+      const x = run.alert < 0 ? 0 : this.w
+      const grad = g.createLinearGradient(x,0,x-run.alert*this.w*.22,0)
+      grad.addColorStop(0,'rgba(255,72,12,'+(.32+.15*Math.sin(G.t*10))+')')
+      grad.addColorStop(1,'transparent')
+      g.fillStyle = grad
+      g.fillRect(0,0,this.w,this.h)
+    }
     // HUD texts (only touch the DOM when something changed).
-    if (run.coins !== this._lastCoins) { this._lastCoins = run.coins; U.$('#hCoins').textContent = U.fmt(run.coins) }
+    const points = run.raid ? G.raidScore() : run.coins
+    if (points !== this._lastCoins) {
+      this._lastCoins = points
+      U.$('#hCoins').previousElementSibling.hidden = run.raid
+      U.$('#hCoins').textContent = U.fmt(points)+(run.raid?' PT':'')
+    }
     const prog = G.phase === 'waves' ? Math.min(1, G.t / G.L.dur) : 1
     if (Math.abs(prog - this._lastProg) > 0.004) { this._lastProg = prog; U.$('#hProg').style.width = (prog * 100).toFixed(1) + '%' }
     const key = run.wpn + ':' + G.aliveCount()
@@ -365,6 +412,18 @@ const UI = {
       g.fillStyle = '#000b'; g.fillRect(x - 1, y - 1, bw + 2, bh + 2)
       g.fillStyle = zb.type === 2 ? '#ff8a2a' : '#ff3a3a'; g.fillRect(x, y, bw * Math.max(0, zb.hp / zb.max), bh)
     }
+    // Countdown at the actual landing point, visible even through a crowded formation.
+    for (const rock of Ents.rocks) {
+      if (!this.project(rock.x1,.2,rock.z1,cam)) continue
+      const x = this._v.x, y = this._v.y, radius = 17*s
+      g.beginPath(); g.arc(x,y,radius,0,Math.PI*2)
+      g.fillStyle = '#350807d9'; g.fill()
+      g.beginPath(); g.arc(x,y,radius,-Math.PI/2,Math.PI*(1.5-2*rock.t/rock.dur))
+      g.strokeStyle = '#ff512b'; g.lineWidth = 3; g.stroke()
+      g.fillStyle = '#fff'; g.font = 'bold '+Math.round(13*s)+'px Arial'
+      g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.fillText((rock.dur-rock.t).toFixed(1),x,y)
+    }
     // Gunner health bars.
     for (const so of G.squad) {
       if (!so.alive || !this.project(so.x, 2.0 * SOLDIER_SCALE + 0.15, so.z, cam)) continue
@@ -383,14 +442,14 @@ const UI = {
       g.font = '900 ' + Math.round(24 * k) + 'px "Arial Black","Segoe UI",sans-serif'
       const tw = g.measureText(num).width, isz = 30 * k, pw = isz + tw + 20 * k, ph = 38 * k
       const bx = cx - pw / 2, by = cy - ph - c.punch * 6 * k
-      g.fillStyle = '#140a1ce0'; roundRect(g, bx, by, pw, ph, 10 * k); g.fill()
+      g.fillStyle = '#061018ed'; roundRect(g, bx, by, pw, ph, 3 * k); g.fill()
       g.lineWidth = 2.5 * k; g.strokeStyle = REWARDS[c.reward].color; g.stroke()
       g.drawImage(Icons.get(c.reward, 64), bx + 5 * k, by + (ph - isz) / 2, isz, isz)
       g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left'
       g.fillText(num, bx + isz + 10 * k, by + ph / 2 + 1)
       // Name of the reward under the bubble.
       const label = c.reward === 'weapon' ? (run.wpn < FLAME ? WEAPONS[run.wpn + 1].name.toUpperCase() : 'DAMAGE') : { rate: 'FIRE RATE', damage: 'DAMAGE', shooter: '+1 GUNNER', heal: 'HEAL', grenade: 'GRENADE' }[c.reward]
-      g.font = '900 ' + Math.round(11 * k) + 'px "Trebuchet MS","Segoe UI",sans-serif'; g.textAlign = 'center'
+      g.font = '900 ' + Math.max(10, Math.round(11 * k)) + 'px "Trebuchet MS","Segoe UI",sans-serif'; g.textAlign = 'center'
       g.lineWidth = 3 * k; g.strokeStyle = '#000c'; g.strokeText(label, cx, by + ph + 9 * k); g.fillStyle = REWARDS[c.reward].color; g.fillText(label, cx, by + ph + 9 * k)
       // Pointer for the tutorial.
       if (this.hintText === 'crate' && c === G.firstCrate) {
@@ -400,7 +459,7 @@ const UI = {
       }
     }
     // Floating numbers.
-    const dt = Math.min(0.05, G.state === 'play' ? 1 / 60 : 0)
+    const dt = Math.min(0.05, G.state === 'play' ? frameTime : 0)
     g.textAlign = 'center'; g.textBaseline = 'middle'
     let active = 0
     for (const f of this.floats) {

@@ -72,8 +72,17 @@ const Bullets = {
   // Fires one volley from a soldier.
   fire(s, wi, dmgMul) {
     const W = WEAPONS[wi], mx = s.mx, mz = s.mz, my = s.my
+    // Correct small lateral errors at short range, keeping lane choice manual.
+    let aim = 0, nearest = 14
+    for (const z of Ents.live) {
+      const dz = mz - z.z, dx = z.x - mx
+      if (dz > 0 && dz < nearest && Math.abs(dx) < .88) {
+        nearest = dz
+        aim = U.clamp(Math.atan2(dx,dz), -.28, .28)
+      }
+    }
     for (let k = 0; k < W.n; k++) {
-      const a = W.n > 1 ? (k / (W.n - 1) - 0.5) * W.spread + U.rand(-0.02, 0.02) : U.rand(-W.spread, W.spread)
+      const a = aim + (W.n > 1 ? (k / (W.n - 1) - 0.5) * W.spread + U.rand(-0.02, 0.02) : U.rand(-W.spread, W.spread))
       const sp = W.speed * (W.flame ? U.rand(0.9, 1.1) : 1)
       this.spawn(mx, my, mz, Math.sin(a) * sp, -Math.cos(a) * sp, W.life * (W.flame ? U.rand(0.85, 1.1) : 1), W.dmg * dmgMul, W.pierce, wi, 0)
     }
@@ -169,7 +178,7 @@ const Bullets = {
       e[o + 4] = 0; e[o + 5] = th; e[o + 6] = 0; e[o + 7] = 0
       e[o + 8] = dx * len; e[o + 9] = 0; e[o + 10] = dz * len; e[o + 11] = 0
       e[o + 12] = B.x[i] - dx * len * 0.5; e[o + 13] = B.y[i]; e[o + 14] = B.z[i] - dz * len * 0.5; e[o + 15] = 1
-      const c = B.gmask[i] ? GATE_TINT : this.wcol[w]
+      const c = B.gmask[i] || Game.run?.boost ? GATE_TINT : this.wcol[w]
       col[m * 3] = c.r; col[m * 3 + 1] = c.g; col[m * 3 + 2] = c.b
       m++
     }

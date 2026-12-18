@@ -54,9 +54,10 @@ const SAVE_DEFAULTS = {
   streak: 0,         // daily reward streak (1..7)
   crates: 0, bosses: 0,                 // lifetime totals for milestones
   aKill: 0, aCrate: 0, aBoss: 0, aLevel: 0, // milestone tiers already claimed
-  bestCombo: 0,
+  bestCombo: 0, raidDay: 0, raidBest: 0, raidClaimed: false,
 }
 const SAVE_LIMITS = {
+  raidDay:[0,1e7], raidBest:[0,1e9],
   level: [1, 9999], best: [1, 9999], coins: [0, 1e12], squad: [1, 6], dmgLv: [0, 60], rateLv: [0, 40],
   weaponLv: [0, 7], streak: [0, 7], crates: [0, 1e12], bosses: [0, 1e12], aKill: [0, 99], aCrate: [0, 99], aBoss: [0, 99], aLevel: [0, 99], bestCombo: [0, 1e6], day: [0, 1e7], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
 }
