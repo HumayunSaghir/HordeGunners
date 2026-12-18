@@ -36,6 +36,36 @@ const Icons = {
     }
     g.restore()
   },
+  // Side view of a real gun model, drawn from its triangles (cached per gun).
+  gun(key, w, h) {
+    const k = 'gun' + key + w + 'x' + h
+    if (this.cache[k]) return this.cache[k]
+    const c = document.createElement('canvas'); c.width = w; c.height = h
+    const geo = Ents.gunGeo && Ents.gunGeo[key]
+    if (!geo) return c
+    const g = c.getContext('2d'), P = geo.attributes.position, N = geo.attributes.normal, C = geo.attributes.color
+    const idx = geo.index ? geo.index.array : null, n = idx ? idx.length : P.count
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9
+    for (let i = 0; i < P.count; i++) { const z = -P.getZ(i), y = P.getY(i); x0 = Math.min(x0, z); x1 = Math.max(x1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+    const sc = Math.min((w - 6) / (x1 - x0), (h - 6) / (y1 - y0)), ox = (w - (x1 - x0) * sc) / 2, oy = (h - (y1 - y0) * sc) / 2
+    const tris = []
+    for (let t = 0; t < n; t += 3) {
+      const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, d = idx ? idx[t + 2] : t + 2
+      tris.push([a, b, d, (P.getX(a) + P.getX(b) + P.getX(d)) / 3])
+    }
+    tris.sort((p, q) => q[3] - p[3])
+    const X = i => ox + (-P.getZ(i) - x0) * sc, Y = i => h - oy - (P.getY(i) - y0) * sc
+    // Outline pass, then colour.
+    for (const pass of [0, 1]) for (const [a, b, d] of tris) {
+      g.beginPath(); g.moveTo(X(a), Y(a)); g.lineTo(X(b), Y(b)); g.lineTo(X(d), Y(d)); g.closePath()
+      if (!pass) { g.lineWidth = 3; g.strokeStyle = '#0a0610'; g.stroke(); continue }
+      const l = 0.55 + 0.45 * Math.max(0, (N.getY(a) * 0.6 - N.getX(a) * 0.8 + 0.3)), cr = C ? C.getX(a) : 0.4, cg = C ? C.getY(a) : 0.4, cb = C ? C.getZ(a) : 0.4
+      const f = v => Math.round(255 * Math.min(1, Math.pow(v * l, 1 / 2.2) * 1.15))
+      g.fillStyle = 'rgb(' + f(cr) + ',' + f(cg) + ',' + f(cb) + ')'; g.strokeStyle = g.fillStyle; g.lineWidth = 0.6
+      g.fill(); g.stroke()
+    }
+    return (this.cache[k] = c)
+  },
   get(type, size) {
     const k = type + size
     if (this.cache[k]) return this.cache[k]
@@ -59,6 +89,15 @@ const UI = {
     on('#bHangar', () => this.showHangar('menu'))
     on('#bSettings', () => this.showSettings('menu'))
     on('#bCredits', () => this.show('credits'))
+    on('#bMissions', () => this.showMissions())
+    on('#bDaily', () => this.showDaily())
+    on('#dClose', () => this.showMenu())
+    on('#msBack', () => this.showMenu())
+    on('#dClaim', () => {
+      const c = Game.claimDaily()
+      if (c) { this.toast('+' + c + ' coins!'); FX && this.coinBurst(U.$('#dClaim')) }
+      this.showDaily()
+    })
     on('#cBack', () => this.showMenu())
     on('#bPause', () => Game.pause())
     on('#pResume', () => Game.resume())
@@ -81,7 +120,7 @@ const UI = {
     on('#dGiveUp', () => { this.hideAll(); Game.giveUp() })
     on('#rDouble', async () => {
       const b = U.$('#rDouble'); b.disabled = true
-      if (await Game.doubleCoins()) { U.$('#rTotal').textContent = '+' + U.fmt(Game.run.total * 2); b.hidden = true; U.$('#rPair').classList.add('single') }
+      if (await Game.doubleCoins()) { clearInterval(this._cnt); U.$('#rTotal').textContent = '+' + U.fmt(Game.run.total * 2); b.hidden = true; U.$('#rPair').classList.add('single') }
       else b.disabled = false
     })
     on('#rUpg', () => this.showHangar('results'))
@@ -99,13 +138,16 @@ const UI = {
 
   // ---------- screens ----------
   hideAll() {
-    for (const id of ['menu', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results']) U.$('#' + id).hidden = true
+    for (const id of ['menu', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
     this.current = null
   },
   show(id) { this.hideAll(); U.$('#' + id).hidden = false; this.current = id },
-  showMenu() {
+  showMenu(first) {
     if (Game.state !== 'menu') { Game.toMenu(); return }
+    if (first && Game.dailyReady() && Save.d.plays > 0) { this.showDaily(); return }
     this.show('menu')
+    U.$('#dBadge').hidden = !Game.dailyReady()
+    U.$('#msBadge').hidden = !Game.milestonesReady()
     U.$('#hud').hidden = true; this.clearHud()
     const d = Save.d
     U.$('#mLevel').textContent = d.level
@@ -113,11 +155,48 @@ const UI = {
     U.$('#mSub').textContent = 'Squad ' + d.squad + ' · ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free gunner' : '')
     U.$('#upBadge').hidden = !Game.canAffordAny()
   },
+  // ---------- daily gift ----------
+  showDaily() {
+    if (Game.state !== 'menu') return
+    this.show('daily')
+    const ready = Game.dailyReady(), day = ready ? Game.dailyDay() : Save.d.streak
+    U.$('#dDays').innerHTML = DAILY.map((c, i) => '<div class="' + (i + 1 < day || (!ready && i + 1 === day) ? 'got' : i + 1 === day && ready ? 'now' : '') + '">Day ' + (i + 1) + '<i class="coin"></i><b>' + c + '</b></div>').join('')
+    U.$('#dClaim').hidden = !ready
+    U.$('#dText').textContent = ready ? 'Day ' + day + ' gift is ready!' : 'Come back tomorrow for the day ' + (Save.d.streak % 7 + 1) + ' gift!'
+    U.$('#dClose').textContent = ready ? 'Later' : 'Close'
+  },
+  coinBurst() { Sound.coin(); setTimeout(() => Sound.coin(), 90); setTimeout(() => Sound.coin(), 180) },
+  // ---------- missions (milestones) ----------
+  showMissions() {
+    this.show('missions')
+    const d = Save.d
+    U.$('#msCoins').textContent = U.fmt(d.coins)
+    U.$('#msList').innerHTML = MILESTONES.map((m, i) => {
+      const st = Game.milestone(m)
+      const pct = st.done ? 100 : Math.round(st.have / st.goal * 100)
+      const btn = st.done ? '<button class="btn" disabled>DONE</button>' : st.ready ? '<button class="btn claim" data-i="' + i + '"><i class="coin"></i>' + U.fmt(st.reward) + '</button>' : '<button class="btn buy" disabled><i class="coin"></i>' + U.fmt(st.reward) + '</button>'
+      return '<div class="urow"><div class="uinfo"><b>' + st.label + '</b><small>' + U.fmt(st.have) + ' / ' + U.fmt(st.goal) + '</small><div class="mbar"><i style="width:' + pct + '%"></i></div></div><div class="ubtns">' + btn + '</div></div>'
+    }).join('')
+    for (const b of U.$$('#msList .claim')) b.addEventListener('click', () => { Sound.click(); const c = Game.claimMilestone(+b.dataset.i); if (c) { this.toast('+' + U.fmt(c) + ' coins!'); this.coinBurst() } this.showMissions() })
+    const stars = d.stars.split('').reduce((a, c) => a + +c, 0)
+    U.$('#msStats').textContent = 'Zombies defeated: ' + U.fmt(d.kills) + ' · Bosses: ' + d.bosses + ' · Stars: ' + stars + ' · Best streak: ' + d.bestCombo
+  },
+  combo(n) {
+    const el = U.$('#combo')
+    if (n < 5) { if (el.classList.contains('on')) el.classList.remove('on'); return }
+    el.classList.add('on')
+    const b = U.$('#comboN'); b.textContent = n
+    b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump')
+  },
+  hurtFlash() {
+    const v = U.$('#vign'); v.classList.add('on')
+    clearTimeout(this._vT); this._vT = setTimeout(() => v.classList.remove('on'), 120)
+  },
   showHud(L, resumed) {
     this.hideAll()
     U.$('#hud').hidden = false
     U.$('#hLevel').textContent = 'LEVEL ' + L.n
-    if (!resumed) { U.$('#bossbar').hidden = true; this.hint(null); this._lastCoins = -1; this._lastProg = -1; for (const f of this.floats) f.on = false }
+    if (!resumed) { this.combo(0); U.$('#bossbar').hidden = true; this.hint(null); this._lastCoins = -1; this._lastProg = -1; for (const f of this.floats) f.on = false }
   },
   showPause() { this.show('pause'); this.hint(null) },
   showSettings(from) {
@@ -153,10 +232,12 @@ const UI = {
     set('#buyDmg', ECON.dmgCost(d.dmgLv), d.dmgLv >= ECON.DMG_MAX)
     U.$('#uRateInfo').textContent = 'Level ' + d.rateLv + ' · +' + Math.round(d.rateLv * 10) + '% fire rate'
     set('#buyRate', ECON.rateCost(d.rateLv), d.rateLv >= ECON.RATE_MAX)
-    U.$('#uWpnInfo').textContent = WEAPONS[d.weaponLv].name + (d.weaponLv < 4 ? ' → ' + WEAPONS[d.weaponLv + 1].name : '')
-    set('#buyWpn', d.weaponLv < 4 ? ECON.weaponCost[d.weaponLv + 1] : 0, d.weaponLv >= 4)
+    U.$('#uWpnInfo').textContent = WEAPONS[d.weaponLv].name + (d.weaponLv < FLAME ? ' → ' + WEAPONS[d.weaponLv + 1].name : '')
+    set('#buyWpn', d.weaponLv < FLAME ? ECON.weaponCost[d.weaponLv + 1] : 0, d.weaponLv >= FLAME)
+    const wc = U.$('#wpnIcon'), nx = WEAPONS[Math.min(FLAME, d.weaponLv + 1)]
+    if (wc) { const g = wc.getContext('2d'); g.clearRect(0, 0, wc.width, wc.height); g.drawImage(Icons.gun(nx.gun, wc.width, wc.height), 0, 0) }
     const ad = U.$('#adRecruit')
-    ad.hidden = !Portal.rewardedAvailable || !!Game.bonusRecruit || Game.aliveCount() >= 10
+    ad.hidden = !Portal.rewardedAvailable || !!Game.bonusRecruit || Game.aliveCount() >= MAX_SQUAD
   },
   buy(kind) {
     if (Game.buy(kind)) { this.refreshHangar(); this.toast('Upgraded!') }
@@ -173,10 +254,23 @@ const UI = {
     U.$('#rTitle').textContent = won ? 'LEVEL ' + run.n + ' CLEARED!' : 'SQUAD DOWN'
     U.$('#rTitle').classList.toggle('red', !won)
     const lines = [['Zombies defeated', run.kills], ['Coins from kills', '+' + run.coins]]
-    if (won) lines.push(['Level bonus', '+' + ECON.clearBonus(run.n)], ['Boss bonus', '+' + ECON.bossBonus(run.n)])
+    if (won) lines.push(['Boss + level bonus', '+' + U.fmt(run.bonus)])
+    if (run.bestCombo >= 5) lines.push(['Best kill streak', run.bestCombo])
     else lines.push(['Tip', Game.canAffordAny() ? 'Buy upgrades!' : 'Shoot crates'])
     U.$('#rLines').innerHTML = lines.map(l => '<div><span>' + l[0] + '</span><span>' + l[1] + '</span></div>').join('')
-    U.$('#rTotal').textContent = '+' + U.fmt(run.total)
+    // Stars pop in one by one, then the coins count up.
+    const st = U.$$('#rStars i'); U.$('#rStars').hidden = !won
+    st.forEach(e => { e.className = ''; e.style.animationDelay = '' })
+    if (won) st.forEach((e, i) => { if (i < run.stars) { e.style.animationDelay = (0.25 + i * 0.3) + 's'; e.className = 'on'; setTimeout(() => Sound.star(i), 250 + i * 300) } })
+    const tot = U.$('#rTotal'), t0 = performance.now(), dur = 900, delay = won ? 1100 : 200
+    tot.textContent = '+0'
+    clearInterval(this._cnt)
+    this._cnt = setInterval(() => {
+      const p = U.clamp((performance.now() - t0 - delay) / dur, 0, 1)
+      tot.textContent = '+' + U.fmt(Math.round(run.total * (1 - Math.pow(1 - p, 3))))
+      if (p > 0 && p < 1) Sound.tick()
+      if (p >= 1) { clearInterval(this._cnt); if (run.doubled) tot.textContent = '+' + U.fmt(run.total * 2) }
+    }, 50)
     const dbl = U.$('#rDouble')
     dbl.hidden = !Portal.rewardedAvailable || run.total <= 0 || run.doubled; dbl.disabled = false
     U.$('#rPair').classList.toggle('single', dbl.hidden)
@@ -230,7 +324,7 @@ const UI = {
     f.on = true; f.text = text; f.x = x + U.rand(-0.25, 0.25); f.y = y; f.z = z; f.color = color; f.scale = scale || 1; f.t = 0; f.life = coin ? 0.8 : 0.7; f.coin = !!coin
   },
   dmgNum(v, x, y, z, big) {
-    if (this.activeFloats > 26) return // keep the screen readable in big fights
+    if (this.activeFloats > 22 || (z < -30 && Math.random() < 0.5)) return // keep the screen readable in big fights
     const txt = String(Math.max(1, Math.round(v * 10))) // shown ×10: bigger numbers feel better
     this.floatText(txt, x, y, z, big ? '#ffe08a' : '#ffffff', big ? 1.25 : 0.8)
   },
@@ -258,32 +352,32 @@ const UI = {
       U.$('#wName').textContent = WEAPONS[run.wpn].name.toUpperCase()
       const n = G.aliveCount()
       U.$('#sqCount').textContent = n + (n === 1 ? ' gunner' : ' gunners')
-      const wc = U.$('#wIcon').getContext('2d'); wc.clearRect(0, 0, 64, 64); Icons.draw(wc, 'weapon', 64)
+      const wi = U.$('#wIcon'), wc = wi.getContext('2d'); wc.clearRect(0, 0, wi.width, wi.height); wc.drawImage(Icons.gun(WEAPONS[run.wpn].gun, wi.width, wi.height), 0, 0)
     }
     // Zombie health bars (only when hurt).
     g.lineWidth = 1
     for (const zb of Ents.live) {
       if (zb.hp >= zb.max || zb.z < -45) continue
-      if (!this.project(zb.x, 2.15 * zb.scale, zb.z, cam)) continue
+      if (!this.project(zb.x, 1.95 * zb.scale, zb.z, cam)) continue
       const d = U.clamp(16 / Math.max(4, G.cam.position.distanceTo(this._v.set(zb.x, 0, zb.z))), 0.45, 1.2)
-      this.project(zb.x, 2.15 * zb.scale, zb.z, cam)
+      this.project(zb.x, 1.95 * zb.scale, zb.z, cam)
       const bw = (zb.type === 2 ? 46 : 30) * s * d, bh = Math.max(3, 5 * s * d), x = this._v.x - bw / 2, y = this._v.y
       g.fillStyle = '#000b'; g.fillRect(x - 1, y - 1, bw + 2, bh + 2)
       g.fillStyle = zb.type === 2 ? '#ff8a2a' : '#ff3a3a'; g.fillRect(x, y, bw * Math.max(0, zb.hp / zb.max), bh)
     }
     // Gunner health bars.
     for (const so of G.squad) {
-      if (!so.alive || !this.project(so.x, 2.25 * SOLDIER_SCALE + 0.1, so.z, cam)) continue
+      if (!so.alive || !this.project(so.x, 2.0 * SOLDIER_SCALE + 0.15, so.z, cam)) continue
       const bw = 34 * s, bh = 6 * s, x = this._v.x - bw / 2, y = this._v.y, f = so.hp / so.max
       g.fillStyle = '#000c'; g.fillRect(x - 1.5, y - 1.5, bw + 3, bh + 3)
       g.fillStyle = f > 0.6 ? '#4ef06a' : f > 0.3 ? '#ffd23a' : '#ff4a3a'; g.fillRect(x, y, bw * f, bh)
     }
     // Crate counters: icon + hits left.
     for (const c of Ents.crates) {
-      if (c.z < -60 || !this.project(c.x, 1.95, c.z, cam)) continue
+      if (c.z < -60 || c.fade > 0 || !this.project(c.x, 2.0, c.z, cam)) continue
       const dist = G.cam.position.distanceTo(this._v.set(c.x, 1, c.z))
       const k = U.clamp(19 / dist, 0.55, 1.25) * s
-      this.project(c.x, 1.95, c.z, cam)
+      this.project(c.x, 2.0, c.z, cam)
       const cx = this._v.y !== undefined ? this._v.x : 0, cy = this._v.y
       const num = String(Math.max(1, Math.ceil(c.hits)))
       g.font = '900 ' + Math.round(24 * k) + 'px "Arial Black","Segoe UI",sans-serif'
@@ -295,7 +389,7 @@ const UI = {
       g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left'
       g.fillText(num, bx + isz + 10 * k, by + ph / 2 + 1)
       // Name of the reward under the bubble.
-      const label = c.reward === 'weapon' ? (run.wpn < 4 ? WEAPONS[run.wpn + 1].name.toUpperCase() : 'DAMAGE') : { rate: 'FIRE RATE', damage: 'DAMAGE', shooter: '+1 GUNNER', heal: 'HEAL', grenade: 'GRENADE' }[c.reward]
+      const label = c.reward === 'weapon' ? (run.wpn < FLAME ? WEAPONS[run.wpn + 1].name.toUpperCase() : 'DAMAGE') : { rate: 'FIRE RATE', damage: 'DAMAGE', shooter: '+1 GUNNER', heal: 'HEAL', grenade: 'GRENADE' }[c.reward]
       g.font = '900 ' + Math.round(11 * k) + 'px "Trebuchet MS","Segoe UI",sans-serif'; g.textAlign = 'center'
       g.lineWidth = 3 * k; g.strokeStyle = '#000c'; g.strokeText(label, cx, by + ph + 9 * k); g.fillStyle = REWARDS[c.reward].color; g.fillText(label, cx, by + ph + 9 * k)
       // Pointer for the tutorial.
@@ -314,7 +408,9 @@ const UI = {
       active++
       f.t += dt; if (f.t >= f.life) { f.on = false; continue }
       if (!this.project(f.x, f.y + f.t * 1.6, f.z, cam)) continue
-      const p = f.t / f.life, a = p > 0.6 ? 1 - (p - 0.6) / 0.4 : 1, sz = Math.round(18 * s * f.scale * (p < 0.15 ? 0.7 + p * 2 : 1))
+      // Smaller far away, so a big fight down the street stays readable.
+      const dk = U.clamp(17 / Math.max(4, G.cam.position.z - f.z), 0.5, 1.15)
+      const p = f.t / f.life, a = p > 0.6 ? 1 - (p - 0.6) / 0.4 : 1, sz = Math.round(18 * s * f.scale * dk * (p < 0.15 ? 0.7 + p * 2 : 1))
       g.globalAlpha = a
       g.font = '900 ' + sz + 'px "Arial Black","Segoe UI",sans-serif'
       g.lineWidth = Math.max(2, sz * 0.18); g.strokeStyle = '#000c'; g.strokeText(f.text, this._v.x, this._v.y)

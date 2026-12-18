@@ -162,3 +162,39 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   .ubtns .btn { min-width: 96px; font-size: .85em; }
   .ubtns .btn.reward { font-size: .72em; }
 }
+
+/* ---------- retention: streak, stars, daily gift, missions ---------- */
+#combo { position: absolute; right: calc(12px + var(--sar)); top: calc(76px + var(--sat)); display: flex; flex-direction: column; align-items: flex-end; opacity: 0; transition: opacity .3s; text-shadow: 0 3px 0 #0009, 0 0 18px #ff6a1a; }
+#combo.on { opacity: 1; }
+#combo b { font: 900 calc(var(--u) * 2.1)/1 var(--heavy); color: var(--gold); }
+#combo b.bump { animation: bump .18s ease-out; }
+#combo small { font: 900 .7em/1 var(--heavy); letter-spacing: .12em; color: #ffd8b0; }
+@keyframes bump { from { transform: scale(1.45); } }
+#vign { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, #0000 50%, #c0101088 100%); transition: opacity .35s; z-index: 2; }
+#vign.on { opacity: 1; transition: opacity .05s; }
+.stars { display: flex; justify-content: center; gap: 10px; margin: 2px 0 4px; }
+.stars i { width: 46px; height: 46px; background: #0006; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); transform: scale(.85); }
+.stars i:nth-child(2) { margin-top: -10px; width: 54px; height: 54px; }
+.stars i.on { background: linear-gradient(#fff3a0, #ffd23a 50%, #f09a10); animation: starIn .45s cubic-bezier(.3, 1.8, .5, 1) both; }
+@keyframes starIn { from { transform: scale(2.2) rotate(-30deg); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.btn.gift { position: relative; background: linear-gradient(#3fcf7a, #1e9a52); box-shadow: 0 4px 0 #0e5a2c, 0 6px 14px #0006; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.days div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; border-radius: 12px; background: #0004; border: 2px solid #fff1; font: 900 .72em/1.1 var(--heavy); }
+.days div b { font-size: 1.15em; color: var(--gold); }
+.days div.got { opacity: .45; }
+.days div.now { border-color: var(--gold); background: #ffd23a22; animation: pulse 1.2s infinite; }
+.mbar { height: 10px; border-radius: 6px; background: #0007; overflow: hidden; margin-top: 5px; }
+.mbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb347, #ff6a1a); }
+.mstats { font-size: .78em; opacity: .8; }
+.btn.claim { background: linear-gradient(#3fcf7a, #1e9a52); box-shadow: 0 4px 0 #0e5a2c, 0 6px 12px #0005; animation: pulse 1.2s infinite; }
+.mrow .btn { min-width: 160px; }
+.mfoot .btn { position: relative; }
+.wcard { display: flex; align-items: center; gap: 8px; }
+.wcard canvas { width: 96px; height: 40px; flex: none; }
+@media (max-width: 480px) {
+  .mrow .btn { min-width: 0; padding: .55em .8em; font-size: .9em; }
+  .days { grid-template-columns: repeat(4, 1fr); }
+  .stars i { width: 38px; height: 38px; } .stars i:nth-child(2) { width: 44px; height: 44px; }
+}
+.uicon.wide { width: 96px; height: 42px; }
+#wtag canvas { width: 72px; height: 32px; }

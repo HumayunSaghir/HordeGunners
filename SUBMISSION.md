@@ -7,19 +7,20 @@ Submit **before 20 Dec 2026**. CrazyGames pauses new submissions from 21 Dec to 
 **Title:** Horde Gunners
 
 **Short description** (one line):
-Lead a squad of gunners down a zombie-filled road: shoot crates for upgrades, fire through gates to multiply bullets and smash the boss.
+Hold the street with your squad against the zombie horde: shoot rolling crates for real-world guns, fire through gates to multiply bullets and take down the giant boss.
 
 **Full description:**
-Horde Gunners is a fast arcade squad shooter. Slide your squad across the road while it fires on its own. Zombies pour in, with quick runners and tough brutes, and every level ends with a giant boss that hurls debris you have to dodge.
+Horde Gunners is a fast arcade squad shooter. Your soldiers hold a barricade line in a ruined city street and fire on their own. Slide them left and right while the horde shambles, runs and sprints toward you. Every level ends with a giant boss that hurls debris you have to dodge.
 
-Shoot reward crates until they burst. They upgrade your weapon (pistol → SMG → rifle → shotgun → flamethrower), raise your fire rate or damage, add a gunner, heal the squad or throw a grenade. Fire through glowing gates to double or triple your bullets, or walk through them to recruit extra gunners.
+Reward crates roll down the street toward you: shoot them open before they roll past. They upgrade your gun (pistol → SMG → AK-47 → M4 carbine → pump shotgun → sniper rifle → machine gun → flamethrower), raise your fire rate or damage, add a gunner or heal the squad. Red barrels explode and blow the horde apart. Fire through glowing gates to double or triple your bullets, or let a +1 gate reach you to recruit extra gunners.
 
-Earn coins every level and spend them in the hangar. Recruit permanent squad members, upgrade damage and fire rate, and unlock a stronger starting weapon. Levels get harder as you go, so smart upgrades matter.
+Earn coins and up to 3 stars every level, chain kill streaks for bonus coins, claim a daily gift and complete missions. Spend coins on permanent gunners, damage, fire rate and a stronger starting weapon. Levels get harder as you go, so smart upgrades matter.
 
 Features:
 - Endless levels, each ending in a boss fight
-- 5 weapons, from pistol to flamethrower
-- Squad of up to 10 gunners
+- 8 weapons with real gun sounds, from pistol to flamethrower
+- Squad of up to 8 gunners
+- Daily gift, missions, stars and kill streaks
 - Permanent upgrades in the hangar
 - Works on phones, tablets and desktop
 
@@ -69,4 +70,5 @@ To rebuild the folders, run in PowerShell inside the project folder:
 - Progress is saved with the Data module, and the platform copy wins on load. localStorage is the fallback, and the game still works when storage is blocked.
 - Midgame ads play only between levels, never before the first level. While an ad plays, the game is paused and muted and input is blocked.
 - Rewarded ads are only in the Full build and pay out only when the ad finishes. Their buttons are hidden when ads are unavailable or an ad blocker is found, and they are purple and marked 🎬.
-- Only the CrazyGames SDK is loaded from outside. Size about 0.8 MB.
+- Only the CrazyGames SDK is loaded from outside. Size about 4.2 MB in total; the music (1.6 MB of it) loads after the menu appears.
+- All third-party models, sounds and music are CC0 (public domain); see `game/CREDITS.txt` and the in-game Credits screen.

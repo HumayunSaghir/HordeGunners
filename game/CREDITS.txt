@@ -1,0 +1,21 @@
+HORDE GUNNERS - CREDITS
+
+Original game: design, code, levels, effects and interface made for this game.
+
+3D models - CC0 1.0 (public domain)
+  Human characters (Universal Base Characters) - Quaternius - https://quaternius.itch.io/universal-base-characters
+  Animations (Universal Animation Library 1 and 2) - Quaternius - https://quaternius.itch.io/universal-animation-library
+  Guns (Ultimate Gun Pack) - Quaternius - https://quaternius.itch.io/50-lowpoly-guns
+  The models were reduced, recoloured and re-rigged for this game.
+
+Sound - CC0 1.0 (public domain)
+  Gunshots: The Free Firearm Sound Library - https://opengameart.org/content/the-free-firearm-sound-library
+  Other sound effects are synthesised in the game.
+
+Music - CC0 1.0 (public domain)
+  Menu: "Zombies Are Coming" by yd - https://opengameart.org/content/zombies-march
+  Battle: "Determined Pursuit" by Emma_MA - https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
+  Boss: "Fast Fight" by Ville Nousiainen / Xythe - https://opengameart.org/content/fast-fight-battle-music
+
+Code
+  three.js r160 - MIT License - Copyright (c) 2010-2023 three.js authors (see three-license.txt)

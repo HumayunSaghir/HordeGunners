@@ -1,0 +1,26 @@
+<!doctype html><html><body style="margin:0;background:#333"><script src="importmap.js"></script>
+<script type="module">
+import * as THREE from 'three'
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js'
+const names = new URLSearchParams(location.search).get('n').split(',')
+const W = 1600, cols = 6, cw = W / cols, ch = 190, rows = Math.ceil(names.length / cols)
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, rows * ch); document.body.appendChild(r.domElement)
+r.setScissorTest(true)
+const c2 = document.createElement('canvas'); c2.width = W; c2.height = rows * ch; c2.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(c2)
+const g = c2.getContext('2d'); g.font = '15px sans-serif'; g.fillStyle = '#fff'
+for (let i = 0; i < names.length; i++) {
+  const n = names[i], mtl = await new MTLLoader().setPath('/assets-src/guns/').loadAsync(n + '.mtl'); mtl.preload()
+  const o = await new OBJLoader().setMaterials(mtl).setPath('/assets-src/guns/').loadAsync(n + '.obj')
+  const s = new THREE.Scene(); s.background = new THREE.Color(0x556070)
+  s.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2.2)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(2, 3, 4); s.add(d)
+  const box = new THREE.Box3().setFromObject(o), sz = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3())
+  o.position.sub(ctr); s.add(o)
+  const cam = new THREE.PerspectiveCamera(30, cw / ch, 0.01, 100), m = Math.max(sz.x, sz.y, sz.z)
+  cam.position.set(m * 0.5, m * 0.35, m * 1.9); cam.lookAt(0, 0, 0)
+  const x = (i % cols) * cw, y = Math.floor(i / cols) * ch
+  r.setViewport(x, rows * ch - y - ch, cw, ch); r.setScissor(x, rows * ch - y - ch, cw, ch); r.render(s, cam)
+  g.fillText(n + '  ' + sz.toArray().map(v => v.toFixed(2)).join('×'), x + 6, y + 18)
+}
+document.title = 'done'
+</script></body></html>

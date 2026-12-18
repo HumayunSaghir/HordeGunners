@@ -38,7 +38,7 @@ module.exports = { launch, watch, ready, url, BOT, GAME }
 
 // Staging for store art: a big squad, a thick horde and the boss, all invulnerable so the moment holds.
 const STAGE = `window.__stage = function (o) {
-  Object.assign(Save.d, { squad: o.squad || 6, weaponLv: o.wpn === undefined ? 4 : o.wpn, dmgLv: 0, rateLv: 0, tut: 15 })
+  Object.assign(Save.d, { squad: o.squad || 6, weaponLv: o.wpn === undefined ? 6 : o.wpn, dmgLv: 0, rateLv: 0, tut: 15 })
   window.__bot = null
   Game.start(o.level || 8)
   UI.hint(null)
@@ -50,7 +50,7 @@ const STAGE = `window.__stage = function (o) {
   }
   if (o.tough) { for (const s of Game.squad) s.hp = s.max = 1e9; if (Ents.boss) Ents.boss.hp = Ents.boss.max = 1e9 }
   Game.squadX = o.x || 0
-  Game.layoutSquad(0, false, true)
+  Game.layoutSquad(0, true)
   if (o.cam) Game.placeCamera = function () { const c = o.cam; this.cam.position.set(c[0], c[1], c[2]); this.cam.lookAt(c[3], c[4], c[5]) }
 }`
 module.exports.STAGE = STAGE

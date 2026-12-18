@@ -45,10 +45,10 @@ const [W, H] = size.split('x').map(Number)
     { const w = new MediaRecorder(rc.captureStream(30), { mimeType: mime }); w.start(100); await wait(1.5); w.stop(); await wait(0.3) }
     const hideUI = () => { for (const id of ['#hud', '#menu']) U.$(id).hidden = true; UI.hideAll(); U.$('#banner').style.visibility = 'hidden' }
     // Scene A ready behind the cover: a level in full swing.
-    const cam = W > H ? [0, 6.4, 8.4, 0, 1.0, -14] : undefined // landscape: closer than the game camera
-    window.__stage({ level: 5, squad: 4, wpn: 1, pre: 9, horde: 16, near: -40, far: -14, cam })
+    const cam = W > H ? [0, 5.4, 7.4, 0, 1.2, -12] : undefined // landscape: closer than the game camera
+    window.__stage({ level: 5, squad: 4, wpn: 2, pre: 9, horde: 26, near: -28, far: -12, cam })
     window.__botSpeed = 7
-    const c = Ents.makeCrate(0.6, -20, 'weapon', 9); c.hits = 9
+    const c = Ents.makeCrate(Game.squadX, -26, 'weapon', 7); c.hits = 7
     hideUI()
     const rec = new MediaRecorder(rc.captureStream(30), { mimeType: mime, videoBitsPerSecond: 6e6 }), chunks = []
     rec.ondataavailable = e => e.data.size && chunks.push(e.data)
@@ -56,8 +56,8 @@ const [W, H] = size.split('x').map(Number)
     const t0 = performance.now()
     await wait(0.9); showCover = false
     await wait(7.6)
-    // Scene B: the boss fight with flamethrowers, ending in the boss's defeat.
-    window.__stage({ level: 9, squad: 6, wpn: 4, boss: true, bossZ: -24, horde: 22, near: -30, far: -12, throwT: 1.2, cam })
+    // Scene B: the boss fight with machine guns, ending in the boss's defeat.
+    window.__stage({ level: 9, squad: 6, wpn: 6, boss: true, bossZ: -22, horde: 22, near: -30, far: -12, throwT: 1.2, cam })
     for (const s of Game.squad) s.hp = s.max = 1e6
     hideUI(); U.$('#hud').hidden = true
     Ents.boss.max = Ents.boss.hp = 1e9

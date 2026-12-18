@@ -1,0 +1,96 @@
+<!doctype html><html><body style="margin:0;background:#333"><script src="importmap.js"></script>
+<script type="module">
+// Bakes the chosen CC0 Quaternius guns into compact vertex-coloured meshes for the game.
+// Each gun: barrel along -Z, origin at the hand on the grip, real-world length in metres.
+// Also renders a check sheet with the grip (green) and muzzle (red) marked.
+import * as THREE from 'three'
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js'
+import * as BGU from 'three/addons/utils/BufferGeometryUtils.js'
+
+// file, real length (m), grip position as a fraction of length from the rear, grip height fraction from the bottom, muzzle height fraction
+const GUNS = [
+  { key: 'pistol', file: 'Pistol_1', len: 0.24, gx: 0.2, gy: 0.62, my: 0.83 },
+  { key: 'smg', file: 'SubmachineGun_2', len: 0.62, gx: 0.43, gy: 0.68, my: 0.8 },
+  { key: 'ak47', file: 'AssaultRifle_2', len: 0.88, gx: 0.36, gy: 0.68, my: 0.84 },
+  { key: 'm4', file: 'AssaultRifle2_1', len: 0.86, gx: 0.33, gy: 0.66, my: 0.68 },
+  { key: 'shotgun', file: 'Shotgun_3', len: 1.0, gx: 0.27, gy: 0.6, my: 0.72 },
+  { key: 'sniper', file: 'SniperRifle_5', len: 1.2, gx: 0.3, gy: 0.62, my: 0.72 },
+  { key: 'lmg', file: 'AssaultRifle2_2', len: 1.02, gx: 0.33, gy: 0.66, my: 0.68, extra: 'Bipod' },
+]
+const out = {}
+const L = async f => { const m = await new MTLLoader().setPath('/assets-src/guns/').loadAsync(f + '.mtl'); m.preload(); return new OBJLoader().setMaterials(m).setPath('/assets-src/guns/').loadAsync(f + '.obj') }
+const col = new THREE.Color()
+function flatten(obj) {
+  obj.updateMatrixWorld(true)
+  const gs = []
+  obj.traverse(o => {
+    if (!o.isMesh) return
+    const mats = Array.isArray(o.material) ? o.material : [o.material]
+    let g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld)
+    const n = g.attributes.position.count, c = new Float32Array(n * 3)
+    const groups = g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]
+    for (const gr of groups) {
+      // The MTL values are linear already (Blender export); MTLLoader treated them as sRGB, so undo that.
+      col.copy(mats[gr.materialIndex || 0].color).convertLinearToSRGB()
+      // Warm the wood a little so it reads as wood from the game camera.
+      if (col.r > col.b * 1.4) col.setRGB(col.r * 1.35, col.g * 1.1, col.b * 0.9)
+      for (let i = gr.start; i < gr.start + gr.count; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b }
+    }
+    for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k)
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3))
+    gs.push(g)
+  })
+  return BGU.mergeGeometries(gs)
+}
+// Average height of the vertices at the very front (the muzzle), in the source frame (muzzle at +x).
+function frontY(g) { const p = g.attributes.position; g.computeBoundingBox(); const bb = g.boundingBox, L = bb.max.x - bb.min.x; let y = 0, n = 0; for (let i = 0; i < p.count; i++) if (p.getX(i) > bb.max.x - L * 0.015) { y += p.getY(i); n++ } return n ? y / n : (bb.min.y + bb.max.y) / 2 }
+function b64(ta) { const u = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s) }
+
+const W = 1400, cols = 4, cw = W / cols, ch = 220, rows = Math.ceil(GUNS.length / cols)
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, rows * ch); document.body.appendChild(r.domElement); r.setScissorTest(true)
+const c2 = document.createElement('canvas'); c2.width = W; c2.height = rows * ch; c2.style.cssText = 'position:absolute;left:0;top:0'; document.body.appendChild(c2)
+const g2 = c2.getContext('2d'); g2.font = '15px sans-serif'; g2.fillStyle = '#fff'
+for (let i = 0; i < GUNS.length; i++) {
+  const G = GUNS[i]
+  const obj = await L(G.file)
+  let geo = flatten(obj)
+  geo.computeBoundingBox()
+  let bb = geo.boundingBox
+  if (G.extra === 'Bipod') {
+    const bp = flatten(await L('Bipod')); bp.computeBoundingBox()
+    const s = (bb.max.y - bb.min.y) * 0.75 / (bp.boundingBox.max.y - bp.boundingBox.min.y)
+    bp.scale(s, s, s); bp.computeBoundingBox()
+    const b2 = bp.boundingBox
+    bp.translate(bb.min.x + (bb.max.x - bb.min.x) * 0.8 - (b2.min.x + b2.max.x) / 2, frontY(geo) - (bb.max.y - bb.min.y) * 0.05 - b2.max.y, (bb.min.z + bb.max.z) / 2 - (b2.min.z + b2.max.z) / 2)
+    geo = BGU.mergeGeometries([geo, bp]); geo.computeBoundingBox(); bb = geo.boundingBox
+  }
+  const fy = frontY(geo), len = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y, s = G.len / len
+  const gx = bb.min.x + len * G.gx, gy = bb.min.y + h * G.gy, gz = (bb.min.z + bb.max.z) / 2
+  // To game frame: origin at grip, muzzle toward -Z: x → -z, z → x.
+  geo.translate(-gx, -gy, -gz)
+  geo.scale(s, s, s)
+  geo.rotateY(Math.PI / 2)
+  geo = BGU.mergeVertices(geo, 1e-4)
+  geo.computeVertexNormals()
+  geo.computeBoundingBox()
+  const muzzle = [0, (fy - gy) * s, geo.boundingBox.min.z]
+  const p = geo.attributes.position.array, n = geo.attributes.normal.array, c = geo.attributes.color.array
+  const nq = new Int8Array(n.length); for (let k = 0; k < n.length; k++) nq[k] = Math.round(n[k] * 127)
+  const cq = new Uint8Array(c.length); for (let k = 0; k < c.length; k++) cq[k] = Math.round(Math.min(1, c[k]) * 255)
+  const idx = new Uint16Array(geo.index.array)
+  out[G.key] = { verts: p.length / 3, tris: idx.length / 3, pos: b64(new Float32Array(p)), nrm: b64(nq), col: b64(cq), idx: b64(idx), muzzle, len: G.len }
+  // Check view
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0x667080)
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2.4)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(3, 4, 2); sc.add(d)
+  sc.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })))
+  const dot = (x, y, z, cc) => { const m = new THREE.Mesh(new THREE.SphereGeometry(G.len * 0.03), new THREE.MeshBasicMaterial({ color: cc, depthTest: false })); m.position.set(x, y, z); m.renderOrder = 9; sc.add(m) }
+  dot(0, 0, 0, 0x00ff00); dot(...muzzle, 0xff0000)
+  const cam = new THREE.PerspectiveCamera(30, cw / ch, 0.01, 100); cam.position.set(G.len * 2.1, G.len * 0.2, -G.len * 0.25); cam.lookAt(0, 0, -G.len * 0.25)
+  const x = (i % cols) * cw, y = Math.floor(i / cols) * ch
+  r.setViewport(x, rows * ch - y - ch, cw, ch); r.setScissor(x, rows * ch - y - ch, cw, ch); r.render(sc, cam)
+  g2.fillText(G.key + ' (' + G.file + ') ' + out[G.key].tris + ' tris', x + 6, y + 18)
+}
+window.__out = out
+document.title = 'done'
+</script></body></html>

@@ -1,0 +1,229 @@
+<!doctype html><html><body style="margin:0;background:#000"><script src="importmap.js"></script>
+<script type="module">
+// Bakes the CC0 Quaternius characters and animations into compact game data:
+// - simplified skinned meshes (zombie, soldier, boss variants) with a body-part code per vertex,
+// - per-frame bone matrices for the chosen animations (23 bones, fingers folded into the hands).
+// Result goes to window.__out; dev/bake/bake.cjs writes it to game/js/assets-chars.js.
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js'
+import * as BGU from 'three/addons/utils/BufferGeometryUtils.js'
+
+const Q = new URLSearchParams(location.search)
+const L = new GLTFLoader()
+const load = u => L.loadAsync(u)
+const [male, female, a1, a2, hBuzz, hLong, hParted, brows] = await Promise.all([
+  '/assets-src/chars/Superhero_Male_FullBody.gltf', '/assets-src/chars/Superhero_Female_FullBody.gltf',
+  '/assets-src/anims/UAL1_Standard.glb', '/assets-src/anims/UAL2_Standard.glb',
+  '/assets-src/hair/Hair_Buzzed.gltf', '/assets-src/hair/Hair_Long.gltf', '/assets-src/hair/Hair_SimpleParted.gltf', '/assets-src/hair/Eyebrows_Regular.gltf'].map(load))
+const allClips = [...a1.animations, ...a2.animations]
+
+// Reduced skeleton: fingers and leaf bones fold into their hand/foot.
+const KEEP = ['root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l',
+  'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r']
+const fold = n => {
+  if (KEEP.includes(n)) return KEEP.indexOf(n)
+  if (/_l$/.test(n) && /(index|middle|pinky|ring|thumb)/.test(n)) return KEEP.indexOf('hand_l')
+  if (/_r$/.test(n) && /(index|middle|pinky|ring|thumb)/.test(n)) return KEEP.indexOf('hand_r')
+  if (n === 'ball_leaf_l') return KEEP.indexOf('ball_l')
+  if (n === 'ball_leaf_r') return KEEP.indexOf('ball_r')
+  throw new Error('bone ' + n)
+}
+// Body part from the dominant bone. 0 head skin, 1 hand, 2 forearm, 3 torso/upper arm, 4 pelvis, 5 legs, 6 feet, 7 eyes, 8 hair, 9 gear, 10 gear dark
+const PART = { root: 4, pelvis: 4, spine_01: 3, spine_02: 3, spine_03: 3, neck_01: 0, Head: 0, clavicle_l: 3, upperarm_l: 3, lowerarm_l: 2, hand_l: 1,
+  clavicle_r: 3, upperarm_r: 3, lowerarm_r: 2, hand_r: 1, thigh_l: 5, calf_l: 5, foot_l: 6, ball_l: 6, thigh_r: 5, calf_r: 5, foot_r: 6, ball_r: 6 }
+
+function skinnedParts(gltf) {
+  const out = []
+  gltf.scene.updateMatrixWorld(true)
+  gltf.scene.traverse(o => { if (o.isSkinnedMesh) out.push(o) })
+  return out
+}
+// One skinned mesh → plain geometry in model space with reduced skin data and a part code.
+function extract(mesh, partOverride) {
+  const g = mesh.geometry.clone()
+  g.applyMatrix4(mesh.bindMatrix) // bind space → model space (bindMatrix is identity for these files, kept for safety)
+  const names = mesh.skeleton.bones.map(b => b.name)
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = g.attributes.position.count
+  const idx = new Uint8Array(n * 4), wt = new Float32Array(n * 4), part = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const acc = {}
+    for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w <= 0) continue; const b = fold(names[si.getComponent(i, k)]); acc[b] = (acc[b] || 0) + w }
+    const e = Object.entries(acc).sort((a, b) => b[1] - a[1]).slice(0, 4)
+    const tot = e.reduce((s, x) => s + x[1], 0)
+    e.forEach(([b, w], k) => { idx[i * 4 + k] = +b; wt[i * 4 + k] = w / tot })
+    part[i] = partOverride !== undefined ? partOverride : PART[KEEP[e[0][0]]]
+  }
+  const r = new THREE.BufferGeometry()
+  r.setAttribute('position', g.attributes.position.clone())
+  r.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(idx, 4))
+  r.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4))
+  r.setAttribute('part', new THREE.Float32BufferAttribute(part, 1))
+  r.setIndex(g.index.clone())
+  return r
+}
+// Rigid static mesh (hair, gear) bound to one bone.
+function rigid(geo, bone, part) {
+  const g = geo.index ? geo : BGU.mergeVertices(geo)
+  const n = g.attributes.position.count
+  const r = new THREE.BufferGeometry()
+  r.setAttribute('position', g.attributes.position.clone())
+  const idx = new Uint8Array(n * 4), wt = new Float32Array(n * 4), pt = new Float32Array(n).fill(part)
+  for (let i = 0; i < n; i++) { idx[i * 4] = KEEP.indexOf(bone); wt[i * 4] = 1 }
+  r.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(idx, 4))
+  r.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4))
+  r.setAttribute('part', new THREE.Float32BufferAttribute(pt, 1))
+  r.setIndex(g.index.clone())
+  return r
+}
+function hairGeo(gltf) {
+  const gs = []
+  gltf.scene.updateMatrixWorld(true)
+  gltf.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); gs.push(g) } })
+  return BGU.mergeGeometries(gs)
+}
+// Simplify to a triangle budget, then copy skin data back from the original vertex at the same spot.
+function simplify(geo, tris) {
+  const src = geo
+  const cur = src.index.count / 3
+  if (cur <= tris) return src
+  const tmp = new THREE.BufferGeometry(); tmp.setAttribute('position', src.attributes.position.clone()); tmp.setIndex(src.index.clone())
+  const merged = BGU.mergeVertices(tmp, 1e-5)
+  const keepRatio = tris / cur, n0 = merged.attributes.position.count
+  const s = new SimplifyModifier().modify(merged, Math.floor(n0 * (1 - keepRatio)))
+  // map back
+  const P = src.attributes.position, map = new Map()
+  for (let i = 0; i < P.count; i++) map.set(P.getX(i).toFixed(5) + ',' + P.getY(i).toFixed(5) + ',' + P.getZ(i).toFixed(5), i)
+  const sp = s.attributes.position, m = sp.count
+  const idx = new Uint8Array(m * 4), wt = new Float32Array(m * 4), pt = new Float32Array(m)
+  let miss = 0
+  for (let i = 0; i < m; i++) {
+    let j = map.get(sp.getX(i).toFixed(5) + ',' + sp.getY(i).toFixed(5) + ',' + sp.getZ(i).toFixed(5))
+    if (j === undefined) { miss++; let bd = 1e9; for (let k = 0; k < P.count; k++) { const d = (P.getX(k) - sp.getX(i)) ** 2 + (P.getY(k) - sp.getY(i)) ** 2 + (P.getZ(k) - sp.getZ(i)) ** 2; if (d < bd) { bd = d; j = k } } }
+    for (let k = 0; k < 4; k++) { idx[i * 4 + k] = src.attributes.skinIndex.getComponent(j, k); wt[i * 4 + k] = src.attributes.skinWeight.getComponent(j, k) }
+    pt[i] = src.attributes.part.getX(j)
+  }
+  const r = new THREE.BufferGeometry()
+  r.setAttribute('position', sp.clone()); r.setIndex(s.index.clone())
+  r.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(idx, 4))
+  r.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4))
+  r.setAttribute('part', new THREE.Float32BufferAttribute(pt, 1))
+  console.log('simplify', cur, '→', r.index.count / 3, 'tris,', m, 'verts, unmatched', miss)
+  return r
+}
+const merge = gs => BGU.mergeGeometries(gs)
+
+// Bind-pose bone world positions for placing gear.
+const bodyMale = skinnedParts(male).find(m => /SuperHero/i.test(m.name))
+const bodyFemale = skinnedParts(female).find(m => /SuperHero/i.test(m.name))
+const bindPos = name => { const b = bodyMale.skeleton.bones.find(b => b.name === name); return new THREE.Vector3().setFromMatrixPosition(b.matrixWorld) }
+console.log('bind head', bindPos('Head').toArray().map(v => v.toFixed(2)), 'spine3', bindPos('spine_03').toArray().map(v => v.toFixed(2)), 'hand_r', bindPos('hand_r').toArray().map(v => v.toFixed(2)), 'pelvis', bindPos('pelvis').toArray().map(v => v.toFixed(2)))
+
+function body(gltf, bodyMesh) {
+  const parts = skinnedParts(gltf)
+  const gs = []
+  for (const m of parts) {
+    if (m === bodyMesh) gs.push(extract(m))
+    else if (/eye/i.test(m.material.name)) gs.push(extract(m, 7))
+    // eyebrows dropped (they z-fight once simplified)
+  }
+  return merge(gs)
+}
+const maleBody = body(male, bodyMale), femaleBody = body(female, bodyFemale)
+
+// Soldier gear built from primitives around bind-pose bones.
+function gearMale() {
+  const head = bindPos('Head'), sp3 = bindPos('spine_03'), sp1 = bindPos('spine_01'), neck = bindPos('neck_01')
+  const gs = []
+  // Helmet: a flattened dome with a rim.
+  const hel = new THREE.SphereGeometry(0.155, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55); hel.scale(1, 0.85, 1.12); hel.translate(head.x, head.y + 0.105, head.z - 0.005)
+  gs.push(rigid(hel, 'Head', 9))
+  const rim = new THREE.CylinderGeometry(0.175, 0.18, 0.025, 16, 1, true); rim.scale(1, 1, 1.12); rim.translate(head.x, head.y + 0.085, head.z - 0.005)
+  gs.push(rigid(rim, 'Head', 9))
+  // Plate carrier vest.
+  const v = new THREE.BoxGeometry(0.36, 0.36, 0.26, 2, 2, 2); v.translate(sp3.x, (sp3.y + sp1.y) / 2 - 0.01, sp3.z + 0.0)
+  gs.push(rigid(v, 'spine_02', 10))
+  // Pouches on the front.
+  for (const dx of [-0.1, 0, 0.1]) { const p = new THREE.BoxGeometry(0.085, 0.1, 0.05); p.translate(sp3.x + dx, sp1.y + 0.03, sp3.z + 0.15); gs.push(rigid(p, 'spine_02', 9)) }
+  // Backpack.
+  const bp = new THREE.BoxGeometry(0.3, 0.34, 0.13); bp.translate(sp3.x, sp3.y - 0.06, sp3.z - 0.2); gs.push(rigid(bp, 'spine_03', 9))
+  // Goggles band on helmet.
+  const gg = new THREE.BoxGeometry(0.2, 0.05, 0.06); gg.translate(head.x, head.y + 0.13, head.z + 0.15); gs.push(rigid(gg, 'Head', 10))
+  return gs
+}
+// Hair needs every vertex skinned to the head.
+const hair = (g) => rigid(hairGeo(g), 'Head', 8)
+
+const TRI_LO = +(Q.get('lo') || 1600), TRI_HI = +(Q.get('hi') || 5200)
+const out = { bones: KEEP, meshes: {}, clips: {}, fps: 24 }
+function pack(name, geo) {
+  geo.computeVertexNormals()
+  // Push the outer clothing a hair outwards along the normal? (not needed: parts are coloured in the shader)
+  const p = geo.attributes.position.array, n = geo.attributes.normal.array
+  const nq = new Int8Array(n.length); for (let i = 0; i < n.length; i++) nq[i] = Math.round(n[i] * 127)
+  const sw = geo.attributes.skinWeight.array, swq = new Uint8Array(sw.length)
+  for (let i = 0; i < sw.length; i += 4) { let s = 0; for (let k = 0; k < 4; k++) { swq[i + k] = Math.round(sw[i + k] * 255); s += swq[i + k] } swq[i] += 255 - s }
+  const part = new Uint8Array(geo.attributes.part.array.length); for (let i = 0; i < part.length; i++) part[i] = geo.attributes.part.array[i]
+  const ix = geo.index.array, index = p.length / 3 > 65535 ? new Uint32Array(ix) : new Uint16Array(ix)
+  out.meshes[name] = { verts: p.length / 3, tris: ix.length / 3, pos: b64(new Float32Array(p)), nrm: b64(nq), si: b64(new Uint8Array(geo.attributes.skinIndex.array)), sw: b64(swq), part: b64(part), idx: b64(index), idx32: index instanceof Uint32Array }
+}
+function b64(ta) { const u = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s) }
+
+// Simplify bodies first, then add hair/gear (already light).
+const zMaleLo = simplify(maleBody, TRI_LO), zFemLo = simplify(femaleBody, TRI_LO), maleHi = simplify(maleBody, TRI_HI)
+const hb = hair(hBuzz), hl = simplify(hair(hLong), 500), hp = hair(hParted)
+console.log('hair tris', hb.index.count / 3, hl.index.count / 3, hp.index.count / 3)
+pack('zombieA', merge([zMaleLo, simplify(hb, 120)]))
+pack('zombieB', merge([zFemLo, hl]))
+pack('zombieC', merge([zMaleLo, simplify(hp, 200)]))
+pack('soldier', merge([maleHi, ...gearMale()]))
+pack('boss', maleHi)
+
+// Animations: bone matrices in model space, per frame.
+const CLIPS = { zwalk: ['Zombie_Walk_Fwd_Loop', 1], zrun: ['Jog_Fwd_Loop', 1], zsprint: ['Sprint_Loop', 1], zscratch: ['Zombie_Scratch', 1], zidle: ['Zombie_Idle_Loop', 1], death: ['Death01', 0], hit: ['Hit_Chest', 0],
+  knock: ['Hit_Knockback', 0], throw: ['OverhandThrow', 0], aim: ['Pistol_Aim_Neutral', 1], shoot: ['Pistol_Shoot', 0], idle: ['Idle_Loop', 1], dance: ['Dance_Loop', 1], yes: ['Yes', 0], punch: ['Punch_Cross', 0] }
+const rig = male.scene, mixer = new THREE.AnimationMixer(rig)
+const bones = KEEP.map(n => bodyMale.skeleton.bones.find(b => b.name === n))
+const inv = KEEP.map(n => bodyMale.skeleton.boneInverses[bodyMale.skeleton.bones.findIndex(b => b.name === n)])
+const bindInv = bodyMale.bindMatrixInverse, bind = bodyMale.bindMatrix
+const frames = []
+const M = new THREE.Matrix4()
+let start = 0
+for (const [key, [clipName, loop]] of Object.entries(CLIPS)) {
+  const clip = allClips.find(c => c.name === clipName)
+  if (!clip) { console.log('missing clip', clipName); continue }
+  mixer.stopAllAction(); const act = mixer.clipAction(clip); act.reset().play()
+  const nf = Math.max(2, Math.round(clip.duration * out.fps) + (loop ? 0 : 1))
+  for (let f = 0; f < nf; f++) {
+    const t = loop ? (f / nf) * clip.duration : Math.min(clip.duration, f / out.fps)
+    mixer.setTime(t); rig.updateMatrixWorld(true)
+    for (let b = 0; b < bones.length; b++) {
+      M.multiplyMatrices(bones[b].matrixWorld, inv[b]); M.premultiply(bindInv); M.multiply(bind)
+      const e = M.elements // column-major; store 3 rows (12 floats): rows of the 3x4
+      frames.push(e[0], e[4], e[8], e[12], e[1], e[5], e[9], e[13], e[2], e[6], e[10], e[14])
+    }
+  }
+  out.clips[key] = { start, frames: nf, loop: !!loop, dur: clip.duration }
+  start += nf
+  mixer.uncacheAction(clip)
+}
+out.totalFrames = start
+// Bind-pose model-space matrices of attach bones (guns at hand_r, effects at Head).
+out.bind = {}
+male.scene.updateMatrixWorld(true)
+for (const n of ['hand_r', 'hand_l', 'Head', 'spine_03']) {
+  // rest pose: reset mixer
+}
+mixer.stopAllAction(); for (const b of bodyMale.skeleton.bones) b.matrixWorld // noop
+bodyMale.skeleton.pose(); rig.updateMatrixWorld(true)
+for (const n of ['hand_r', 'hand_l', 'Head', 'spine_03']) {
+  const b = bodyMale.skeleton.bones.find(b => b.name === n)
+  out.bind[n] = new THREE.Matrix4().copy(bindInv).multiply(b.matrixWorld).toArray()
+}
+// Half floats for the animation data.
+const h = new Uint16Array(frames.length); for (let i = 0; i < frames.length; i++) h[i] = THREE.DataUtils.toHalfFloat(frames[i])
+out.anim = b64(h)
+console.log('frames', start, 'anim KB', (h.byteLength / 1024).toFixed(0), Object.entries(out.meshes).map(([k, m]) => k + ':' + m.tris + 't/' + m.verts + 'v').join(' '))
+window.__out = out
+document.title = 'done'
+</script></body></html>

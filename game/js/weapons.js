@@ -3,13 +3,19 @@
 // zombies through a grid of z-buckets. Crossing a gate multiplies them.
 'use strict'
 
+// gun = model key (assets-guns.js), snd = recording key (assets-sfx.js). Real-world models, generic names.
+// life = effective range / bullet speed: pistol 30 m, SMG 28, AK 34, M4 35, shotgun 17, sniper 50, MG 36, flame 19.
 const WEAPONS = [
-  { name: 'Pistol', rate: 0.40, dmg: 1.0, n: 1, spread: 0.02, speed: 42, life: 1.7, pierce: 0, knock: 0.22, color: 0xffe9a0, len: 1.5 },
-  { name: 'SMG', rate: 0.13, dmg: 0.56, n: 1, spread: 0.07, speed: 46, life: 1.6, pierce: 0, knock: 0.12, color: 0xffd060, len: 1.2 },
-  { name: 'Rifle', rate: 0.3, dmg: 2.5, n: 1, spread: 0.008, speed: 64, life: 1.25, pierce: 1, knock: 0.4, color: 0x9ff6ff, len: 2.4 },
-  { name: 'Shotgun', rate: 0.6, dmg: 1.0, n: 5, spread: 0.34, speed: 40, life: 0.66, pierce: 0, knock: 0.55, color: 0xffb070, len: 1.0 },
-  { name: 'Flamethrower', rate: 0.075, dmg: 0.62, n: 1, spread: 0.12, speed: 24, life: 0.78, pierce: 99, knock: 0.04, color: 0xff8a2a, len: 0, flame: true },
+  { name: 'Pistol', gun: 'pistol', snd: 'pistol', rate: 0.40, dmg: 1.0, n: 1, spread: 0.02, speed: 48, life: 0.625, pierce: 0, knock: 0.22, color: 0xffe9a0, len: 1.5, recoil: 0.5, shell: 1 },
+  { name: 'SMG', gun: 'smg', snd: 'smg', rate: 0.12, dmg: 0.55, n: 1, spread: 0.07, speed: 50, life: 0.560, pierce: 0, knock: 0.12, color: 0xffd060, len: 1.3, recoil: 0.35, shell: 1 },
+  { name: 'AK-47', gun: 'ak47', snd: 'ak47', rate: 0.16, dmg: 1.3, n: 1, spread: 0.04, speed: 60, life: 0.567, pierce: 0, knock: 0.3, color: 0xffc070, len: 2.0, recoil: 0.7, shell: 1 },
+  { name: 'M4 Carbine', gun: 'm4', snd: 'm4', rate: 0.11, dmg: 1.15, n: 1, spread: 0.03, speed: 64, life: 0.547, pierce: 0, knock: 0.26, color: 0xfff0b0, len: 2.0, recoil: 0.5, shell: 1 },
+  { name: 'Pump Shotgun', gun: 'shotgun', snd: 'shotgun', rate: 0.62, dmg: 1.05, n: 6, spread: 0.36, speed: 44, life: 0.386, pierce: 0, knock: 0.6, color: 0xffb070, len: 1.0, recoil: 1.2, shell: 2 },
+  { name: 'Sniper Rifle', gun: 'sniper', snd: 'sniper', rate: 0.7, dmg: 7, n: 1, spread: 0.004, speed: 110, life: 0.455, pierce: 4, knock: 0.7, color: 0x9ff6ff, len: 4.5, recoil: 1.4, shell: 1 },
+  { name: 'Machine Gun', gun: 'lmg', snd: 'lmg', rate: 0.07, dmg: 0.95, n: 1, spread: 0.06, speed: 62, life: 0.581, pierce: 0, knock: 0.25, color: 0xffd070, len: 2.0, recoil: 0.4, shell: 1 },
+  { name: 'Flamethrower', gun: 'flame', snd: 'flame', rate: 0.075, dmg: 0.62, n: 1, spread: 0.12, speed: 24, life: 0.78, pierce: 99, knock: 0.04, color: 0xff8a2a, len: 0, flame: true, recoil: 0.05 },
 ]
+const FLAME = WEAPONS.length - 1
 
 // Zombies sorted into z-buckets once per step, so each bullet only tests its neighbours.
 const Grid = {
@@ -65,15 +71,15 @@ const Bullets = {
 
   // Fires one volley from a soldier.
   fire(s, wi, dmgMul) {
-    const W = WEAPONS[wi], mx = s.x + 0.03, mz = s.z - 1.2, my = 1.62
+    const W = WEAPONS[wi], mx = s.mx, mz = s.mz, my = s.my
     for (let k = 0; k < W.n; k++) {
       const a = W.n > 1 ? (k / (W.n - 1) - 0.5) * W.spread + U.rand(-0.02, 0.02) : U.rand(-W.spread, W.spread)
       const sp = W.speed * (W.flame ? U.rand(0.9, 1.1) : 1)
       this.spawn(mx, my, mz, Math.sin(a) * sp, -Math.cos(a) * sp, W.life * (W.flame ? U.rand(0.85, 1.1) : 1), W.dmg * dmgMul, W.pierce, wi, 0)
     }
     if (W.flame) FX.flameMuzzle(mx, my, mz)
-    else FX.muzzle(mx, my, mz, wi)
-    s.recoil = W.flame ? 0.03 : 0.12
+    else { FX.muzzle(mx, my, mz, wi); if (W.shell) FX.shell(s.x - 0.25, my - 0.15, s.z - 0.4, W.shell) }
+    s.recoil = W.recoil; s.shootT = 0
   },
 
   update(dt, G) {
@@ -82,7 +88,7 @@ const Bullets = {
       const i = B.list[k]
       const x0 = B.x[i], z0 = B.z[i], x1 = x0 + B.vx[i] * dt, z1 = z0 + B.vz[i] * dt
       B.x[i] = x1; B.z[i] = z1; B.age[i] += dt
-      if (B.age[i] >= B.life[i] || z1 < -78 || x1 < -12 || x1 > 12) { B.kill(k); continue }
+      if (B.age[i] >= B.life[i] || z1 < -90 || x1 < -12 || x1 > 12) { B.kill(k); continue }
       // Gates: bullets crossing a bonus gate are multiplied (once per gate).
       for (const g of Ents.gates) {
         if (!(z0 > g.z && z1 <= g.z)) continue
@@ -100,7 +106,7 @@ const Bullets = {
       let dead = false
       for (const c of Ents.crates) {
         if (!c.alive || segHit(x0, z0, x1, z1, c.x, c.z, c.r) < 0) continue
-        G.hitCrate(c, B.w[i] === 4 ? 0.5 : 1)
+        G.hitCrate(c, B.w[i] === FLAME ? 0.5 : B.w[i] === 5 ? 3 : 1, x1, z1)
         dead = true; break
       }
       if (dead) { B.kill(k); continue }
@@ -144,7 +150,7 @@ const Bullets = {
     let made = 1
     for (let c = 1; c < k; c++) {
       const a = a0 + (c - (k - 1) / 2) * step * (k === 2 ? 1 : 1)
-      const j = this.spawn(B.x[i], B.y[i], B.z[i], Math.sin(a) * sp, -Math.cos(a) * sp, B.life[i] - B.age[i] + 0.2, B.dmg[i], B.pierce[i], B.w[i], B.gmask[i])
+      const j = this.spawn(B.x[i], B.y[i], B.z[i], Math.sin(a) * sp, -Math.cos(a) * sp, B.life[i] - B.age[i], B.dmg[i], B.pierce[i], B.w[i], B.gmask[i])
       if (j >= 0) made++
     }
     if (k === 2) { const a = a0 - step * 0.5; B.vx[i] = Math.sin(a) * sp; B.vz[i] = -Math.cos(a) * sp }
@@ -156,9 +162,9 @@ const Bullets = {
     let m = 0
     for (let k = 0; k < B.n; k++) {
       const i = B.list[k], w = B.w[i]
-      if (w === 4) { FX.flameBullet(B.x[i], B.y[i], B.z[i], B.age[i] / B.life[i], B.vx[i], B.vz[i]); continue }
+      if (w === FLAME) { FX.flameBullet(B.x[i], B.y[i], B.z[i], B.age[i] / B.life[i], B.vx[i], B.vz[i]); continue }
       const W = WEAPONS[w], sp = Math.hypot(B.vx[i], B.vz[i]) || 1, dx = B.vx[i] / sp, dz = B.vz[i] / sp
-      const len = Math.min(W.len, B.age[i] * sp + 0.05), th = w === 2 ? 0.1 : 0.12, o = m * 16
+      const len = Math.min(W.len, B.age[i] * sp + 0.05), th = w === 5 ? 0.09 : 0.11, o = m * 16
       e[o] = dz * th; e[o + 1] = 0; e[o + 2] = -dx * th; e[o + 3] = 0
       e[o + 4] = 0; e[o + 5] = th; e[o + 6] = 0; e[o + 7] = 0
       e[o + 8] = dx * len; e[o + 9] = 0; e[o + 10] = dz * len; e[o + 11] = 0

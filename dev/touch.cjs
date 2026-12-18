@@ -38,8 +38,7 @@ const out = [], ok = (name, cond, info) => out.push((cond ? 'PASS ' : 'FAIL ') +
   await tap('#pResume'); ok('tap resume', await p.evaluate(() => Game.state === 'play'))
   await p.evaluate(BOT)
   await p.evaluate(async () => { for (let i = 0; i < 60 * 240 && Game.state === 'play'; i++) { Game.step(1 / 60); if (i % 600 === 0) await new Promise(r => setTimeout(r, 0)) } })
-  await p.waitForTimeout(800)
-  ok('results after the level', await p.evaluate(() => !U.$('#results').hidden))
+  ok('results after the level', await p.waitForFunction(() => !U.$('#results').hidden, null, { timeout: 8000 }).then(() => true, () => false))
   await p.screenshot({ path: path.join(__dirname, 'out', `touch-results-${size}.jpg`), quality: 80 })
   await tap('#rUpg'); ok('tap Upgrades on results', await p.evaluate(() => !U.$('#hangar').hidden))
   await tap('#buyRecruit'); ok('tap buy recruit', await p.evaluate(() => Save.d.squad === 2))
@@ -52,9 +51,10 @@ const out = [], ok = (name, cond, info) => out.push((cond ? 'PASS ' : 'FAIL ') +
   await tap('#bPause'); await tap('#pQuit')
   // Tap targets: every visible button in every screen.
   const small = []
-  for (const scr of ['menu', 'hangar', 'pause', 'settings', 'credits', 'results', 'dead']) {
-    await p.evaluate(scr => { UI.show(scr); for (const id of ['#rDouble', '#adRecruit', '#dRevive']) U.$(id).hidden = false }, scr)
-    await p.waitForTimeout(450) // let the panel's pop-in animation finish
+  for (const scr of ['menu', 'hangar', 'pause', 'settings', 'credits', 'results', 'dead', 'daily', 'missions']) {
+    await p.evaluate(scr => { if (scr === 'missions') { Save.d.kills = 99; UI.showMissions() } else if (scr === 'daily') { Game.state = 'menu'; Save.d.day = 0; UI.showDaily() } else UI.show(scr); for (const id of ['#rDouble', '#adRecruit', '#dRevive']) U.$(id).hidden = false }, scr)
+    await p.waitForTimeout(100) // let the panel's pop-in animation finish
+    await p.evaluate(() => Promise.all(document.getAnimations().filter(a => isFinite(a.effect.getTiming().iterations)).map(a => a.finished)))
     small.push(...await p.evaluate(scr => {
       const r = []
       for (const el of document.querySelectorAll('#' + scr + ' button, #' + scr + ' input')) {

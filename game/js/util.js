@@ -41,7 +41,7 @@ const SAVE_DEFAULTS = {
   squad: 1,          // permanent squad size (1..6)
   dmgLv: 0,          // permanent damage upgrades
   rateLv: 0,         // permanent fire-rate upgrades
-  weaponLv: 0,       // starting weapon (0 pistol .. 4 flamethrower)
+  weaponLv: 0,       // starting weapon (0 pistol .. 7 flamethrower)
   kills: 0,
   sound: true,       // the game's own sound toggle
   music: 0.55,
@@ -49,10 +49,16 @@ const SAVE_DEFAULTS = {
   quality: -1,       // -1 = automatic, 0 low, 1 medium, 2 high
   tut: 0,            // tutorial steps already shown (bit flags)
   plays: 0,
+  stars: '',         // best stars per level, one digit (0-3) per level
+  day: 0,            // last day (days since 1970) the daily reward was claimed
+  streak: 0,         // daily reward streak (1..7)
+  crates: 0, bosses: 0,                 // lifetime totals for milestones
+  aKill: 0, aCrate: 0, aBoss: 0, aLevel: 0, // milestone tiers already claimed
+  bestCombo: 0,
 }
 const SAVE_LIMITS = {
   level: [1, 9999], best: [1, 9999], coins: [0, 1e12], squad: [1, 6], dmgLv: [0, 60], rateLv: [0, 40],
-  weaponLv: [0, 4], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
+  weaponLv: [0, 7], streak: [0, 7], crates: [0, 1e12], bosses: [0, 1e12], aKill: [0, 99], aCrate: [0, 99], aBoss: [0, 99], aLevel: [0, 99], bestCombo: [0, 1e6], day: [0, 1e7], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
 }
 
 const Save = {
@@ -64,6 +70,7 @@ const Save = {
       if (!(k in obj)) continue
       const def = SAVE_DEFAULTS[k], v = obj[k]
       if (typeof def === 'boolean') { if (typeof v === 'boolean') this.d[k] = v; continue }
+      if (typeof def === 'string') { if (typeof v === 'string' && v.length < 20000 && /^[0-3]*$/.test(v)) this.d[k] = v; continue }
       if (typeof def === 'number') {
         const n = Number(v)
         if (!Number.isFinite(n)) continue

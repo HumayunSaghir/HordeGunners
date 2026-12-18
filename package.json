@@ -13,5 +13,8 @@
   "dependencies": {
     "playwright": "^1.66.0",
     "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "@breezystack/lamejs": "^1.2.7"
   }
 }

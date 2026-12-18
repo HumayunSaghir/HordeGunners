@@ -17,9 +17,9 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   ok('drag hint shown', await p.evaluate(() => !U.$('#hint').hidden), await p.evaluate(() => U.$('#hintText').textContent))
   // Keyboard movement.
   const x0 = await p.evaluate(() => Game.squadX)
-  await p.keyboard.down('KeyD'); await p.waitForTimeout(400); await p.keyboard.up('KeyD')
+  await p.keyboard.down('KeyD'); await p.waitForTimeout(1200); await p.keyboard.up('KeyD')
   const x1 = await p.evaluate(() => Game.squadX)
-  await p.keyboard.down('ArrowLeft'); await p.waitForTimeout(400); await p.keyboard.up('ArrowLeft')
+  await p.keyboard.down('ArrowLeft'); await p.waitForTimeout(1200); await p.keyboard.up('ArrowLeft')
   const x2 = await p.evaluate(() => Game.squadX)
   ok('D moves right, Left arrow moves left', x1 > x0 + 0.5 && x2 < x1 - 0.5, [x0, x1, x2].map(v => v.toFixed(2)).join(' → '))
   // Mouse drag.
@@ -41,15 +41,17 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   // Every synthesised sound plays without errors (audio is unlocked by the clicks above).
   const snd = await p.evaluate(async () => {
     Sound.unlock(); await new Promise(r => setTimeout(r, 200))
-    const names = ['hit', 'crate', 'kill', 'groan', 'coin', 'pickup', 'gate', 'hurt', 'fall', 'whoosh', 'roar', 'click', 'win', 'lose']
-    for (let w = 0; w < 4; w++) { Sound.last = {}; Sound.shot(w, 3) }
+    const names = ['hit', 'crate', 'kill', 'groan', 'coin', 'pickup', 'gate', 'hurt', 'fall', 'whoosh', 'roar', 'click', 'win', 'lose', 'attack', 'rack', 'tick']
+    // Wait for the gun recordings and the three music tracks to decode.
+    for (let i = 0; i < 100 && !(Object.keys(Sound.shots).length === 7 && Object.values(Sound.shots).every(l => l.length) && ['menu', 'battle', 'boss'].every(k => Sound.tracks[k] && Sound.tracks[k].buf)); i++) await new Promise(r => setTimeout(r, 100))
+    for (const w of WEAPONS) { Sound.last = {}; Sound.shot(w.snd, 3, 1) }
     for (const n of names) { Sound.last = {}; Sound[n]() }
-    Sound.last = {}; Sound.explode(true); Sound.flame(1); Sound.flame(0)
-    for (const m of ['menu', 'play', 'boss']) { Sound.setMusic(m); for (let s = 0; s < 16; s++) Sound.playStep(s, Sound.ctx.currentTime + 0.05, 0.13) }
-    Sound.setMusic('play')
-    return Sound.ctx.state + ' music=' + Sound.musicOn
+    Sound.last = {}; Sound.explode(true); Sound.flame(1); Sound.flame(0); Sound.star(0); Sound.combo(10)
+    const keys = []
+    for (const m of ['menu', 'boss', 'play']) { Sound.setMusic(m); keys.push(Sound.curKey) }
+    return Sound.ctx.state + ' guns=' + Object.values(Sound.shots).map(l => l.length).join('') + ' music=' + keys.join(',')
   })
-  ok('all sounds and music play', /running/.test(snd), snd)
+  ok('all sounds, 7 gun recordings and 3 music tracks play', /running guns=\d{7} music=menu,boss,battle/.test(snd) && !/guns=\d*0/.test(snd), snd)
   // First-level hints: crate, then gate.
   const hints = await p.evaluate(async () => {
     Save.d.tut = 1; Game.start(1); const seen = []
@@ -66,19 +68,20 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   await p.evaluate(() => { Object.assign(Save.d, { squad: 2 }); Game.toMenu(); Game.start(1) })
   for (let n = 1; n <= 3; n++) {
     const st = await ff(p)
-    await p.waitForTimeout(700)
+    await p.waitForTimeout(1900)
     const r = await p.evaluate(() => ({ won: Game.run.won, results: !U.$('#results').hidden, title: U.$('#rTitle').textContent, next: U.$('#rNext').textContent, total: Game.run.total, level: Save.d.level, dbl: !U.$('#rDouble').hidden }))
     ok('level ' + n + ' cleared → results', st === 'results' && r.won && r.results, r.title + ' · +' + r.total + ' coins · next=' + r.next)
     if (n === 1) {
       ok('no rewarded button without ads', !r.dbl)
       await p.screenshot({ path: path.join(__dirname, 'out', 'smoke-results.jpg'), quality: 80 })
     }
+    if (n === 1) ok('stars shown for a cleared level', await p.evaluate(() => U.$$('#rStars i.on').length >= 1 && /^[123]/.test(Save.d.stars)), await p.evaluate(() => Save.d.stars))
     await p.click('#rNext'); await p.waitForTimeout(200)
     if (n < 3) ok('NEXT LEVEL starts level ' + (n + 1), await p.evaluate(n => Game.state === 'play' && Game.L.n === n + 1, n))
   }
   // Game over: a weak squad on a hard level.
   await p.evaluate(() => { Object.assign(Save.d, { squad: 1, dmgLv: 0, rateLv: 0, weaponLv: 0 }); window.__bot = null; Game.start(14) })
-  const st = await ff(p); await p.waitForTimeout(1600)
+  const st = await ff(p); await p.waitForTimeout(2200)
   const go = await p.evaluate(() => ({ st: Game.state, title: U.$('#rTitle').textContent, next: U.$('#rNext').textContent, dead: !U.$('#dead').hidden }))
   ok('squad wiped → results without revive (no ads)', go.st === 'results' && go.title === 'SQUAD DOWN' && !go.dead, JSON.stringify(go))
   await p.screenshot({ path: path.join(__dirname, 'out', 'smoke-gameover.jpg'), quality: 80 })
@@ -97,6 +100,16 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   await p.evaluate(() => { Save.d.coins = 0; UI.refreshHangar() })
   ok('buttons disabled when coins are short', await p.evaluate(() => U.$('#buyRecruit').disabled && U.$('#buyRate').disabled))
   await p.click('#gBack')
+  // Daily gift and missions.
+  await p.evaluate(() => { Save.d.day = 0; Save.d.coins = 0; Save.d.kills = 60; UI.showMenu() })
+  ok('daily and mission badges', await p.evaluate(() => !U.$('#dBadge').hidden && !U.$('#msBadge').hidden))
+  await p.click('#bDaily'); await p.click('#dClaim')
+  ok('daily gift claimed once', await p.evaluate(() => Save.d.coins === 50 && Save.d.streak === 1 && !Game.dailyReady() && U.$('#dClaim').hidden))
+  await p.click('#dClose'); await p.click('#bMissions')
+  await p.click('#msList .claim')
+  ok('mission reward claimed', await p.evaluate(() => Save.d.aKill === 1 && Save.d.coins === 90), await p.evaluate(() => Save.d.coins))
+  await p.screenshot({ path: path.join(__dirname, 'out', 'smoke-missions.jpg'), quality: 80 })
+  await p.click('#msBack')
   // Settings and credits.
   await p.click('#bSettings'); await p.click('#sSound')
   ok('sound toggle', await p.evaluate(() => Save.d.sound === false && U.$('#sSound').textContent === 'OFF'))
@@ -104,7 +117,7 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   ok('quality Low', await p.evaluate(() => Save.d.quality === 0 && Game.quality === 0))
   await p.click('#sQuality button[data-q="-1"]'); await p.click('#sBack')
   await p.click('#bCredits')
-  ok('credits list three.js (MIT)', await p.evaluate(() => /three\.js/.test(U.$('#credits').textContent) && /MIT/.test(U.$('#credits').textContent)))
+  ok('credits list three.js (MIT) and the CC0 assets', await p.evaluate(() => /three\.js/.test(U.$('#credits').textContent) && /MIT/.test(U.$('#credits').textContent) && /Quaternius/.test(U.$('#credits').textContent) && /Firearm/.test(U.$('#credits').textContent)))
   await p.click('#cBack')
   ok('progress saved to localStorage', await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('hordegunners_v1')); return d.level === 4 && d.squad === 2 }))
   await b.close()
@@ -112,7 +125,7 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   // Storage blocked (incognito / sandboxed iframe): the game must still run.
   const b2 = await launch(), p2 = await b2.newPage({ viewport: { width: 800, height: 600 } }), errs2 = []; watch(p2, errs2)
   await p2.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked') } }) })
-  await p2.goto(url()); await ready(p2)
+  await p2.goto(url()); await ready(p2); await p2.waitForFunction(() => !document.getElementById('loading'))
   await p2.click('#bPlay', { force: true })
   ok('runs with storage blocked', await p2.evaluate(() => Game.state === 'play'), errs2.join(' ') || 'no errors')
   await b2.close()
@@ -120,4 +133,4 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   ok('no console errors', !errs.length, errs.join(' | ') || 'none')
   console.log(out.join('\n'))
   console.log(out.filter(l => l.startsWith('FAIL')).length ? 'SMOKE TEST: FAILURES' : 'SMOKE TEST: ALL PASSED')
-})()
+})().catch(e => { console.log(out.join('\n')); console.log('CRASH', e.message.split('\n')[0]) })

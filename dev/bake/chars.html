@@ -1,0 +1,24 @@
+<!doctype html><html><body style="margin:0"><script src="importmap.js"></script>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
+const L = new GLTFLoader()
+const [m, f, a1, a2] = await Promise.all(['/assets-src/chars/Superhero_Male_FullBody.gltf', '/assets-src/chars/Superhero_Female_FullBody.gltf', '/assets-src/anims/UAL1_Standard.glb', '/assets-src/anims/UAL2_Standard.glb'].map(u => L.loadAsync(u)))
+const clips = [...a1.animations, ...a2.animations]
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement)
+const s = new THREE.Scene(); s.background = new THREE.Color(0x8090a0)
+s.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2)); const d = new THREE.DirectionalLight(0xffffff, 2.5); d.position.set(2, 4, 5); s.add(d)
+const show = ['Idle_Loop', 'Zombie_Walk_Fwd_Loop', 'Zombie_Scratch', 'Pistol_Aim_Neutral', 'Jog_Fwd_Loop', 'Death01']
+const times = (new URLSearchParams(location.search).get('t') || '0.3').split(',').map(Number)
+show.forEach((name, i) => {
+  const o = SkeletonUtils.clone(i % 2 ? f.scene : m.scene); o.position.x = (i - 2.5) * 1.1; s.add(o)
+  const mx = new THREE.AnimationMixer(o), c = clips.find(c => c.name === name)
+  mx.clipAction(c).play(); mx.setTime(c.duration * times[0])
+})
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100); cam.position.set(0, 1.4, 7.5); cam.lookAt(0, 0.9, 0)
+r.render(s, cam)
+let info = ''; m.scene.traverse(o => { if (o.isMesh) info += o.name + ':' + o.material.name + (o.material.map ? '(map)' : '') + ' ' })
+console.log(info, '| clip lengths', show.map(n => n + '=' + clips.find(c => c.name === n).duration.toFixed(2)).join(' '))
+document.title = 'done'
+</script></body></html>

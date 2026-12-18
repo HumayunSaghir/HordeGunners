@@ -84,7 +84,7 @@ const out = [], ok = (name, cond, info) => out.push((cond ? 'PASS ' : 'FAIL ') +
   // Clear the level.
   await f.evaluate(BOT)
   await f.evaluate(async () => { for (let i = 0; i < 60 * 240 && Game.state === 'play'; i++) { Game.step(1 / 60); if (i % 600 === 0) await new Promise(r => setTimeout(r, 0)) } })
-  await f.waitForTimeout(800)
+  await f.waitForFunction(() => !U.$('#results').hidden, null, { timeout: 8000 }).catch(() => {})
   log = await L()
   ok('level cleared → happytime + gameplayStop', log.includes('happytime') && log.lastIndexOf('gameplayStop') > log.lastIndexOf('gameplayStart'))
   const dblShown = await f.evaluate(() => !U.$('#rDouble').hidden)

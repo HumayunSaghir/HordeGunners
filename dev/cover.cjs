@@ -12,11 +12,11 @@ const [W, H] = size.split('x').map(Number)
   await p.evaluate(STAGE)
   const portrait = W / H < 0.9, square = Math.abs(W / H - 1) < 0.1
   const cam = portrait ? [2.2, 6.4, 8.8, -0.4, 1.2, -13] : square ? [2.4, 3.2, 9.6, -0.5, 4.2, -12] : [3.2, 4.6, 8.2, -0.6, 2.2, -12]
-  await p.evaluate(([cam]) => window.__stage({ level: 9, squad: 6, wpn: 4, horde: 75, tough: true, boss: true, bossZ: -27, bossX: -0.8, x: 0.5, near: -24, far: -10, brutes: 0.14, cam }), [cam])
+  await p.evaluate(([cam]) => window.__stage({ level: 9, squad: 6, wpn: 6, horde: 75, tough: true, boss: true, bossZ: -27, bossX: -0.8, x: 0.5, near: -24, far: -10, brutes: 0.14, cam }), [cam])
   await p.evaluate(async () => { for (let i = 0; i < 30; i++) { Game.step(1 / 60) } })
   await p.waitForTimeout(1600)
   // Freeze the action mid-blast (rendering continues, simulation stops) and hide the HUD.
-  await p.evaluate(() => { Game.state = 'paused'; for (const z of Ents.live) { z.flash = 0; z.burn = 0 } Ents.boss.flash = 0; Ents.boss.mat.userData.uAnim.value.z = 0; U.$('#hud').hidden = true; U.$('#hud2d').style.display = 'none'; Ents.boss.arm.rotation.x = 2.4 })
+  await p.evaluate(() => { Game.state = 'paused'; for (const z of Ents.live) { z.flash = 0; z.burn = 0 } Ents.boss.flash = 0; Ents.boss.state = 'throw'; Ents.boss.actT = 0.25; for (const s of Game.squad) s.hurtT = 0; U.$('#hud').hidden = true; U.$('#hud2d').style.display = 'none' })
   await p.waitForTimeout(400)
   if (pos !== 'none') await p.evaluate(([pos, W, H]) => {
     const d = document.createElement('div')

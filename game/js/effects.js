@@ -88,10 +88,31 @@ const FX = {
       D.col[i * 3] = c.r; D.col[i * 3 + 1] = c.g; D.col[i * 3 + 2] = c.b
     }
   },
+  // Muzzle flash sized by the gun: a hot core, a forward star and a wisp of smoke.
   muzzle(x, y, z, w) {
-    const G = this.glow
-    this.add(G, x, y, z - 0.1, 0, 0, -2, 0.06, w === 3 ? 1.3 : 0.9, 0.3, 0xfff2b0, 0xff9a30)
-    this.add(G, x, y, z - 0.25, U.rand(-1, 1), U.rand(0, 1), -8, 0.08, 0.35, 0.1, 0xffd070, 0xff6020)
+    const G = this.glow, k = [0.8, 0.85, 1.1, 1.0, 1.5, 1.6, 1.15][w] || 1
+    this.add(G, x, y, z - 0.05, 0, 0, -2, 0.05, 1.0 * k, 0.3, 0xfff6d0, 0xffa040)
+    this.add(G, x, y, z - 0.3 * k, U.rand(-0.6, 0.6), U.rand(-0.3, 0.6), -9, 0.07, 0.5 * k, 0.1, 0xffd070, 0xff6020)
+    if (w === 4) for (let i = 0; i < 4; i++) this.add(G, x, y, z - 0.2, U.rand(-3, 3), U.rand(-1, 2), -12, 0.06, 0.3, 0.05, 0xffe0a0, 0xff6020)
+    if (Math.random() < (w === 4 || w === 5 ? 1 : 0.25)) this.add(this.smoke, x, y, z - 0.3, U.rand(-0.3, 0.3), 0.6, -1, 0.6, 0.25 * k, 1.0 * k, 0x9a9090, 0x6a6266, 0, 2, 0.28)
+  },
+  // Spent brass flying out to the right of the gun.
+  shell(x, y, z, n) {
+    const D = this.deb
+    for (let k = 0; k < n && D.n < this.debCap; k++) {
+      const i = D.n++
+      D.x[i] = x; D.y[i] = y; D.z[i] = z
+      D.vx[i] = U.rand(1.8, 3.2); D.vy[i] = U.rand(2.4, 3.6); D.vz[i] = U.rand(0.5, 1.5)
+      D.rx[i] = Math.random() * 6; D.ry[i] = Math.random() * 6; D.rz[i] = 0; D.wx[i] = U.rand(-25, 25); D.wy[i] = U.rand(-25, 25)
+      D.life[i] = D.max[i] = 0.9; D.s[i] = n > 1 ? 0.07 : 0.045
+      const c = this._c.setHex(n > 1 ? 0xc0302a : 0xd8a840)
+      D.col[i * 3] = c.r; D.col[i * 3 + 1] = c.g; D.col[i * 3 + 2] = c.b
+    }
+  },
+  smokePuff(x, y, z) { this.add(this.smoke, x + U.rand(-0.2, 0.2), y, z + U.rand(-0.2, 0.2), U.rand(-0.2, 0.2), U.rand(1, 1.6), U.rand(-0.1, 0.2), U.rand(2.2, 3.2), 0.8, 3.2, 0x2a2026, 0x3a3036, 0, 0.2, 0.45) },
+  // Bullet impact on a zombie: a small spray of dark blood.
+  blood(x, y, z, n) {
+    for (let k = 0; k < (n || 3); k++) this.add(this.smoke, x, y, z, U.rand(-1.5, 1.5), U.rand(0.5, 2.5), U.rand(-2.5, 0.5), U.rand(0.25, 0.45), 0.18, 0.5, 0x8a0a0a, 0x3a0404, -9, 1, 0.9)
   },
   flameMuzzle(x, y, z) { if (Math.random() < 0.5) this.add(this.glow, x, y, z - 0.1, 0, 0, -3, 0.07, 0.6, 0.3, 0xfff0a0, 0xff7020) },
   // Flamethrower bullets are drawn directly as fire (one frame each).
@@ -117,13 +138,16 @@ const FX = {
     this.add(this.glow, x, y, z, U.rand(-0.2, 0.2), U.rand(1.2, 2.2), U.rand(-0.2, 0.2), U.rand(0.35, 0.6), 0.7 * s, 0.1, 0xffd070, 0xff3010, 0.8, 0.5)
     if (Math.random() < 0.12) this.add(this.smoke, x, y + 0.6, z, U.rand(-0.2, 0.2), 1.3, 0, 1.6, 0.6, 2.2, 0x352630, 0x2a2026, 0, 0.3, 0.4)
   },
-  // Zombie death: chunks in its colours plus a puff.
+  // Zombie death: a burst of blood, more for big ones.
   burst(x, z, type, big) {
-    const cols = [[0x86b05a, 0x4b6688, 0x5a4632, 0x3d5a2a], [0xa9c0a4, 0xc23d36, 0x2d3440], [0x5f7d38, 0xd0702a, 0x3c3330, 0x3d5a2a]][type] || [0x8b7a9c, 0x4a3050]
-    const n = big ? 22 : type === 2 ? 14 : 8
-    this.debris(x, 1.0 * (big ? 3 : 1), z, n, cols, big ? 7 : 4.5, big ? 0.45 : type === 2 ? 0.26 : 0.18)
-    this.add(this.glow, x, 1.1, z, 0, 0.5, 0, 0.18, big ? 4 : 1.6, big ? 6 : 2.4, 0xc8ff7a, 0x406020, 0, 0, 0.6)
-    this.add(this.smoke, x, 0.9, z, 0, 0.8, 0, 0.7, 0.8, 2.2, 0x4a5a3a, 0x2a2a26, 0, 1, 0.45)
+    const h = big ? 4 : type === 2 ? 1.8 : 1.3, n = big ? 26 : type === 2 ? 12 : 6
+    for (let k = 0; k < n; k++) this.add(this.smoke, x + U.rand(-0.2, 0.2), h * U.rand(0.6, 1), z, U.rand(-2.5, 2.5) * (big ? 2 : 1), U.rand(1, 4), U.rand(-2.5, 1.5) * (big ? 2 : 1), U.rand(0.3, 0.6), big ? 0.5 : 0.25, big ? 1.4 : 0.7, 0x9a0c0a, 0x3a0404, -10, 0.8, 0.9)
+    if (big) this.debris(x, 2, z, 12, [0x3a1414, 0x5a2a24, 0x2a1a1a], 6, 0.3)
+  },
+  // Crate smashed: planks and splinters.
+  planks(x, y, z) {
+    this.debris(x, y, z, 14, [0xa06a3a, 0x5e3c20, 0x8a5a2e, 0x3a3a40], 6, 0.26)
+    this.add(this.smoke, x, y, z, 0, 0.8, 0, 0.8, 1.2, 2.8, 0x8a7a66, 0x5a5048, 0, 1, 0.5)
   },
   explosion(x, y, z, size) {
     const G = this.glow, n = Math.round(26 * size)
@@ -187,12 +211,6 @@ const FX = {
       const p = 1 + 0.12 * Math.sin(r.t * 16)
       r.m.scale.setScalar(r.r * p); r.dot.scale.setScalar(r.r * Math.min(1, r.t * 1.2))
     }
-  },
-  // Scroll everything on the ground toward the camera with the road.
-  scroll(dz) {
-    if (!dz) return
-    const D = this.deb
-    for (let i = 0; i < D.n; i++) D.z[i] += dz
   },
   moveParticle(P, from, to) {
     if (from === to) return

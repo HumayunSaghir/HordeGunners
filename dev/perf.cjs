@@ -12,8 +12,9 @@ const [mode = 'desktop', level = '8', secs = '20'] = process.argv.slice(2)
   await p.goto(url() + '?w=' + (process.env.WPN || 4)); await ready(p)
   await p.evaluate(BOT)
   await p.evaluate(l => Game.start(+l), level)
+  if (process.env.EVAL) await p.evaluate(process.env.EVAL)
   // Stress: keep the road full of zombies (up to the cap) for the whole measurement.
-  await p.evaluate(() => setInterval(() => { for (let i = 0; i < 12 && Ents.live.length < Ents.zMax; i++) { const z = Ents.spawnZombie(Math.random() < 0.15 ? 2 : Math.random() < 0.3 ? 1 : 0, U.rand(-4.5, 4.5), U.rand(-64, -30), 3); if (z) z.speed *= 0.6 } }, 100))
+  await p.evaluate(() => setInterval(() => { for (let i = 0; i < 12 && Ents.live.length < Ents.zMax; i++) { const z = Ents.spawnZombie(Math.random() < 0.15 ? 2 : Math.random() < 0.3 ? 1 : 0, U.rand(-4.5, 4.5), U.rand(-44, -18), 3); if (z) z.speed *= 0.6 } }, 100))
   await p.waitForTimeout(3000)
   const r = await p.evaluate(async secs => {
     const ft = []; let last = performance.now(), maxZ = 0, maxB = 0, maxP = 0

@@ -4,3 +4,8 @@ release/
 dev/out/
 .claude/
 .env
+# Large third-party sources (re-download from the links in assets-src/CREDITS-SOURCES.md)
+assets-src/sfx/
+assets-src/music/
+assets-src/anims/
+assets-src/chars/*.png

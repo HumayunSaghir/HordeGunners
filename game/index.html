@@ -5,7 +5,7 @@
 <title>Horde Gunners</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1b1028">
-<meta name="description" content="Lead a squad of gunners down a ruined road against the zombie horde.">
+<meta name="description" content="Hold the street with your squad of gunners against the zombie horde.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <style>
@@ -23,7 +23,7 @@
 <script>
   // Loading progress: scripts report as they arrive, then the game reports its build steps.
   var LP = {
-    n: 0, total: 11,
+    n: 0, total: 15,
     set: function (f, m) { var e = document.getElementById('lf'); if (e) e.style.width = Math.round(f * 100) + '%'; if (m) { var t = document.getElementById('lm'); if (t) t.textContent = m } },
     tick: function () { this.n++; this.set(0.05 + 0.6 * this.n / this.total) },
     frame: function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0) }) }) },
@@ -47,10 +47,12 @@
       <div class="coinbox"><i class="coin"></i><span id="hCoins">0</span></div>
     </div>
     <div id="bossbar" hidden><div class="bname" id="bossName">BOSS</div><div class="bb"><div class="bf" id="bossFill"></div></div></div>
-    <div id="wtag"><canvas id="wIcon" width="64" height="64"></canvas><div><b id="wName">PISTOL</b><small id="sqCount">1 gunner</small></div></div>
+    <div id="wtag"><canvas id="wIcon" width="128" height="56"></canvas><div><b id="wName">PISTOL</b><small id="sqCount">1 gunner</small></div></div>
     <div id="hint" hidden><div class="hand" id="hintHand"></div><span id="hintText"></span></div>
     <div id="banner"></div>
+    <div id="combo"><b id="comboN">0</b><small>KILL STREAK</small></div>
   </div>
+  <div id="vign"></div>
 
   <div id="menu" class="screen" hidden>
     <div class="mtop"><div class="coinbox"><i class="coin"></i><span id="mCoins">0</span></div></div>
@@ -60,10 +62,12 @@
       <button id="bPlay" class="btn play">PLAY</button>
       <div class="mrow">
         <button id="bHangar" class="btn sec">UPGRADES<i class="badge" id="upBadge" hidden>!</i></button>
+        <button id="bMissions" class="btn sec">MISSIONS<i class="badge" id="msBadge" hidden>!</i></button>
       </div>
       <div class="msub" id="mSub">Squad 1 · Pistol</div>
     </div>
     <div class="mfoot">
+      <button id="bDaily" class="btn small gift">Daily gift<i class="badge" id="dBadge" hidden>!</i></button>
       <button id="bSettings" class="btn small">Settings</button>
       <button id="bCredits" class="btn small">Credits</button>
     </div>
@@ -76,7 +80,7 @@
         <div class="urow" id="uRecruit">
           <canvas class="uicon" data-icon="shooter" width="96" height="96"></canvas>
           <div class="uinfo"><b>Recruit a gunner</b><small id="uRecruitInfo">Squad 1 / 6</small></div>
-          <div class="ubtns"><button class="btn buy" id="buyRecruit"><i class="coin"></i><span>50</span></button><button class="btn reward" id="adRecruit">🎬 Free for 1 level</button></div>
+          <div class="ubtns"><button class="btn buy" id="buyRecruit"><i class="coin"></i><span>50</span></button><button class="btn reward" id="adRecruit" hidden>🎬 Free for 1 level</button></div>
         </div>
         <div class="urow">
           <canvas class="uicon" data-icon="damage" width="96" height="96"></canvas>
@@ -89,12 +93,31 @@
           <div class="ubtns"><button class="btn buy" id="buyRate"><i class="coin"></i><span>45</span></button></div>
         </div>
         <div class="urow">
-          <canvas class="uicon" data-icon="weapon" width="96" height="96"></canvas>
+          <canvas id="wpnIcon" class="uicon wide" width="140" height="60"></canvas>
           <div class="uinfo"><b>Starting weapon</b><small id="uWpnInfo">Pistol</small></div>
           <div class="ubtns"><button class="btn buy" id="buyWpn"><i class="coin"></i><span>120</span></button></div>
         </div>
       </div>
       <div class="pfoot"><button class="btn sec" id="gBack">Back</button><button class="btn primary" id="gPlay">PLAY</button></div>
+    </div>
+  </div>
+
+  <div id="daily" class="screen dim" hidden>
+    <div class="panel wide">
+      <h2>DAILY GIFT</h2>
+      <p class="ptext" id="dText">Come back every day for bigger rewards!</p>
+      <div class="days" id="dDays"></div>
+      <button class="btn primary" id="dClaim">CLAIM</button>
+      <button class="btn link" id="dClose">Close</button>
+    </div>
+  </div>
+
+  <div id="missions" class="screen dim" hidden>
+    <div class="panel wide">
+      <div class="phead"><h2>MISSIONS</h2><div class="coinbox"><i class="coin"></i><span id="msCoins">0</span></div></div>
+      <div class="ulist scroll" id="msList"></div>
+      <div class="mstats" id="msStats"></div>
+      <button class="btn primary" id="msBack">Back</button>
     </div>
   </div>
 
@@ -125,7 +148,10 @@
     <div class="panel">
       <h2>CREDITS</h2>
       <div class="ctext scroll">
-        <p><b>Horde Gunners</b><br>Original game: design, code, 3D models, effects and synthesised sound made for this game.</p>
+        <p><b>Horde Gunners</b><br>Original game: design, code, levels, effects and interface made for this game.</p>
+        <p><b>3D models (CC0 public domain)</b><br>Characters and animations: Universal Base Characters and Universal Animation Library by Quaternius (quaternius.com)<br>Guns: Ultimate Gun Pack by Quaternius</p>
+        <p><b>Sound (CC0 public domain)</b><br>Gunshots: The Free Firearm Sound Library (OpenGameArt)<br>Other effects synthesised for this game</p>
+        <p><b>Music (CC0 public domain)</b><br>Menu: "Zombies Are Coming" by yd (OpenGameArt)<br>Battle: "Determined Pursuit" by Emma_MA (OpenGameArt)<br>Boss: "Fast Fight" by Ville Nousiainen / Xythe (OpenGameArt)<br>See CREDITS.txt for the full list of sources.</p>
         <p><b>Third-party code</b><br>three.js r160 — 3D library<br>Copyright © 2010-2023 three.js authors<br>MIT License</p>
         <pre id="mitText">Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -148,9 +174,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
   <div id="results" class="screen dim" hidden>
     <div class="panel">
       <h2 id="rTitle">LEVEL 1 CLEARED!</h2>
+      <div class="stars" id="rStars"><i></i><i></i><i></i></div>
       <div class="rlines" id="rLines"></div>
       <div class="rtotal"><i class="coin big"></i><span id="rTotal">+0</span></div>
-      <div class="pair" id="rPair"><button class="btn reward" id="rDouble">🎬 Double coins</button><button class="btn sec" id="rUpg">Upgrades</button></div>
+      <div class="pair" id="rPair"><button class="btn reward" id="rDouble" hidden>🎬 Double coins</button><button class="btn sec" id="rUpg">Upgrades</button></div>
       <button class="btn primary" id="rNext">NEXT LEVEL</button>
       <button class="btn link" id="rMenu">Main menu</button>
     </div>
@@ -164,6 +191,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script defer src="js/input.js" onload="LP.tick()"></script>
 <script defer src="js/audio.js" onload="LP.tick()"></script>
 <script defer src="js/world.js" onload="LP.tick()"></script>
+<script defer src="js/chars.js" onload="LP.tick()"></script>
+<script defer src="js/assets-chars.js" onload="LP.tick()"></script>
+<script defer src="js/assets-guns.js" onload="LP.tick()"></script>
+<script defer src="js/assets-sfx.js" onload="LP.tick()"></script>
 <script defer src="js/entities.js" onload="LP.tick()"></script>
 <script defer src="js/weapons.js" onload="LP.tick()"></script>
 <script defer src="js/effects.js" onload="LP.tick()"></script>
