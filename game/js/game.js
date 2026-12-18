@@ -254,6 +254,7 @@ const Game = {
   // ---------------- states ----------------
   toMenu(first) {
     this.state = 'menu'
+    Districts.select((Save.d.level-1)%Campaign.sites.length)
     Portal.gameplay(false)
     Ents.clearAll(); Bullets.clear(); FX.reset(); World.clearDecals()
     Sound.setMusic('menu')
@@ -337,12 +338,15 @@ const Game = {
     Ents.clearAll(); Bullets.clear(); FX.reset(); World.clearDecals()
     const day = this.raidDay()
     this.L = raid ? this.raidLevel(day) : this.makeLevel(n)
+    Districts.select(raid ? day%Campaign.sites.length : this.L.site)
     this.t = 0; this.ev = 0; this.pending.length = 0; this.phase = 'waves'; this.slow = 1
     this.squadX = 0; this.groanT = 2
-    this.run = { n, raid, day, charge: 35, boost: 0, beat: 0, alert: 0, coins: 0, kills: 0, wpn: Save.d.weaponLv, rateMul: ECON.rateMul(Save.d.rateLv), dmgMul: ECON.dmgMul(Save.d.dmgLv), revived: false, won: false, doubled: false, bossKilled: false, crates: 0, combo: 0, comboT: 0, bestCombo: 0, lost: 0, startN: 0 }
+    this.run = { n, raid, day, boosts:0, charge: 35, boost: 0, beat: 0, alert: 0, coins: 0, kills: 0, wpn: Save.d.weaponLv, rateMul: ECON.rateMul(Save.d.rateLv), dmgMul: ECON.dmgMul(Save.d.dmgLv), revived: false, won: false, doubled: false, bossKilled: false, crates: 0, combo: 0, comboT: 0, bestCombo: 0, lost: 0, startN: 0 }
     if (raid) Object.assign(this.run,{wpn:2, rateMul:1.2, dmgMul:1.3})
     this.rebuildSquad(raid ? 2 : Save.d.squad, raid ? 0 : Math.min(MAX_SQUAD-Save.d.squad,7+this.bonusRecruit), 'aim')
     if (!raid) {
+      Campaign.apply(this.run)
+      this.applyArmor()
       this.run.remaining=this.L.total
       this.run.rateMul *= 1.14
       this.run.rail = 0
@@ -359,12 +363,16 @@ const Game = {
     this.resize()
     UI.showHud(this.L)
     if(raid) UI.banner('45 SECOND RAID', '#ffffff', 1.3)
+    else if(n>1) UI.banner(Campaign.site(n).name.toUpperCase(),Campaign.site(n).accent,1.35)
     Sound.setMusic('play')
     Portal.gameplay(true)
     this.firstCrate = null; this.firstGate = null; this.hintT = 0
     if (!(Save.d.tut & 1)) UI.hint(Input.touchUI ? 'Drag to move' : 'Drag or use A / D to move', true)
   },
 
+  applyArmor(){
+    if(this.run.armor)for(const s of this.squad)s.hp=s.max=Math.round(s.max*1.2)
+  },
   togglePause() {
     if (this.state === 'play') this.pause()
     else if (this.state === 'paused' && UI.current === 'pause') this.resume()
@@ -473,24 +481,30 @@ const Game = {
     // Put the whole finite formation on the bridge. The rear ranks use the same
     // simulation as the front ranks, so there is no scenery crowd to fade out.
     const total=Math.min(Ents.zMax,300+20*(n-1))
-    const rows=total/10
+    const rows=total/10, site=(n-1)%Campaign.sites.length
+    // Different front lines create gaps to exploit without adding extra enemies.
+    const depth=[j=>0,j=>j<5?0:3,j=>Math.abs(4.5-j)*.85,
+      j=>j>=3 && j<=6?3.5:0,j=>j%3===1?0:2.4][site]
     const flanks=[.37,.72].map((fraction,i)=>({
       row:Math.floor(rows*(i ? .87 : .51)),side:r()<.5?-1:1,at:dur*fraction
     }))
     for(let row=0;row<rows;row++)for(let j=0;j<10;j++){
       const flank=flanks.find(f=>row>=f.row && row<f.row+Math.min(5,1+n) && j===(f.side<0?0:9))
       const runner=!flank && row>=15 && r()<Math.min(.25,.04*n)
-      ev.push({t:0,k:'z',type:0,x:-3.91+j*.91+R(-.25,.25),
-        z:-10.2-row*1.25+R(-.46,.46)-(j>=7?2.15:0),
+      const heavy=site===3 && row%9===5 && j===(row%2?2:6)
+      ev.push({t:0,k:'z',type:heavy?2:0,x:-3.91+j*.91+R(-.25,.25),
+        z:-10.2-row*1.25+R(-.46,.46)-(j>=7?2.15:0)-depth(j),
         rushAt:flank?flank.at+(row-flank.row)*.42:runner?R(4,dur*.64):0,
         rushSide:flank?.side, rushType:flank && n>4?3:1})
     }
     for(const f of flanks)ev.push({t:f.at-1.7,k:'warning',side:f.side})
+    const cargo=[['grenade','weapon','rate'],['weapon','grenade','shooter'],
+      ['rate','grenade','damage'],['grenade','grenade','weapon'],['damage','weapon','grenade']][site]
     for(let i=0;i<3;i++)ev.push({t:i*dur/3,k:'crate',x:4.34,z:i?-13:-5.85,
-      hits:268+Math.min(250,(n-1)*14),reward:['grenade','weapon','rate'][i]})
+      hits:Math.ceil((268+Math.min(250,(n-1)*14))*(site===1 ? .75 : 1)),reward:cargo[i]})
     ev.sort((a, b) => a.t - b.t)
     return {
-      n, dur, ev, total, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,22))), spdMul: Math.min(1.18,.8+.035*n),
+      n, site, dur, ev, total, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,22))), spdMul: Math.min(1.18,.8+.035*n)*(site===2 ? .85 : 1),
       bossName: BOSS_NAMES[(n - 1) % BOSS_NAMES.length],
       throwGap: Math.max(2.2, 5 - 0.2 * n),
     }
@@ -542,7 +556,8 @@ const Game = {
   overdrive() {
     const r = this.run
     if (!Input.enabled || this.state !== 'play' || r.bossKilled || r.charge < 100 || r.boost > 0) return
-    r.boost = 4
+    r.boost = 4+(r.extraBoost||0)+(!r.raid && this.L.site===4 ? 2 : 0)
+    r.boosts++
     r.notified = false
     r.charge = 0
     Sound.rack()
@@ -602,7 +617,7 @@ const Game = {
       Sound.rack()
       if (!UI.hintText && !run.taught && (run.raid || run.n <= 2)) {
         run.taught = true
-        UI.hint(Input.touchUI ? 'Tap Overdrive for rapid fire' : 'Space for 4 seconds of rapid fire', false, 2.5)
+        UI.hint(Input.touchUI ? 'Tap Overdrive for rapid fire' : 'Space for rapid fire', false, 2.5)
       }
     }
     const W = WEAPONS[run.wpn], interval = W.rate / run.rateMul / (run.boost ? 1.85 : 1)
@@ -832,7 +847,7 @@ const Game = {
     else if (rw === 'damage') { run.dmgMul *= 1.25; text = 'DAMAGE +25%' }
     else if (rw === 'shooter') { text = this.addTemp(1) ? '+1 GUNNER' : 'SQUAD FULL: HEALED'; if (text[0] === 'S') this.healAll() }
     else if (rw === 'heal') { this.healAll(); text = 'SQUAD HEALED' }
-    else if (rw === 'grenade') { this.grenade(c.x,c.z-2.9,run.raid?5.5:10) }
+    else if (rw === 'grenade') { this.grenade(c.x,c.z-2.9,run.raid?5.5:this.L.site===3?13:10) }
     if(text)UI.banner(text, REWARDS[rw].color)
     if (this.firstCrate === c && UI.hintText==='crate') { Save.d.tut |= 2; UI.hint(null) }
   },
@@ -1061,9 +1076,14 @@ const Game = {
     const d = Save.d
     d.coins += run.total; d.kills += run.kills; d.crates += run.crates; d.bosses++
     d.bestCombo = Math.max(d.bestCombo, run.bestCombo)
-    d.level = n + 1; d.best = Math.max(d.best, n + 1)
+    d.level = Math.max(d.level,n+1); d.best = Math.max(d.best,d.level)
+    const oldStars=Campaign.stars()
     const st = d.stars.padEnd(n, '0')
     d.stars = st.slice(0, n - 1) + Math.max(+st[n - 1] || 0, run.stars) + st.slice(n)
+    const stars=Campaign.stars()
+    Campaign.awardTour(run)
+    run.unlock=Campaign.perks.find(([goal])=>oldStars<goal && goal<=stars)?.[1]
+    Campaign.settle(run)
     Save.write()
     this.levelEnded()
     this.state = 'results'
@@ -1088,6 +1108,7 @@ const Game = {
     const run = this.run
     run.total = run.coins; run.bonus = 0; run.stars = 0
     Save.d.coins += run.total; Save.d.kills += run.kills; Save.d.crates += run.crates
+    Campaign.settle(run)
     Save.write()
     this.levelEnded()
     this.state = 'results'
@@ -1101,6 +1122,7 @@ const Game = {
     if (!ok || this.state !== 'dead') { UI.toast('Ad not available right now'); UI.showDead(); return }
     this.run.revived = true
     this.rebuildSquad(Save.d.squad, Math.max(0,this.run.startN-Save.d.squad), 'aim')
+    this.applyArmor()
     for (const s of this.squad) { s.hp = s.max }
     this.layoutSquad(0, true)
     for (let i = Ents.live.length - 1; i >= 0; i--) if (Ents.live[i].z > -22) this.killZombie(Ents.live[i], true)

@@ -86,6 +86,14 @@ const UI = {
     for (const c of U.$$('canvas.uicon')) Icons.draw(c.getContext('2d'), c.dataset.icon, c.width)
     const on = (id, f) => U.$(id).addEventListener('click', e => { Sound.unlock(); Sound.click(); f(e) })
     on('#bPlay', () => Game.start())
+    on('#bRoute',()=>this.showRoute())
+    on('#routeBack',()=>this.showMenu())
+    on('#tourPrev',()=>this.showRoute(this.tour-1))
+    on('#tourNext',()=>this.showRoute(this.tour+1))
+    on('#stops',e=>{
+      const b=e.target.closest('button[data-sector]')
+      if(b && !b.disabled && this.current==='route')Game.start(+b.dataset.sector)
+    })
     on('#bRaid', () => {
       const d=Save.d, today=d.raidDay===Game.raidDay()
       U.$('#raidBest').textContent='Best today  /  '+U.fmt(today?d.raidBest:0)
@@ -146,7 +154,7 @@ const UI = {
 
   // ---------- screens ----------
   hideAll() {
-    for (const id of ['menu', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
+    for (const id of ['menu', 'route', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
     this.current = null
   },
   show(id) { this.hideAll(); U.$('#' + id).hidden = false; this.current = id },
@@ -157,10 +165,41 @@ const UI = {
     U.$('#msBadge').hidden = !Game.milestonesReady()
     U.$('#hud').hidden = true; this.clearHud()
     const d = Save.d
+    U.$('#menu .kicker').textContent=Campaign.site(d.level).name+'  /  Tour '+Math.ceil(d.level/5)
     U.$('#mLevel').textContent = d.level
     U.$('#mCoins').textContent = U.fmt(d.coins)
     U.$('#mSub').textContent = 'Squad ' + Math.min(13,d.squad+7) + ' · ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free gunner' : '')
     U.$('#upBadge').hidden = !Game.canAffordAny()
+  },
+  dailyBrief(){
+    const j=Campaign.job()
+    return j.count===j.goal ? 'Daily complete · 150 coins banked' :
+      j.name+' · '+j.count+'/'+j.goal+' · +150 coins'
+  },
+  showRoute(tour=Math.floor((Save.d.level-1)/5)){
+    this.show('route')
+    const d=Save.d,stars=Campaign.stars()
+    this.tour=tour
+    U.$('#tourLabel').textContent='TOUR '+(tour+1)
+    U.$('#tourPrev').disabled=tour===0
+    U.$('#tourNext').disabled=d.level<=5*(tour+1)
+    U.$('#stops').innerHTML=Campaign.sites.map((site,i)=>{
+      const n=tour*5+i+1,locked=n>d.level,current=n===d.level
+      const rating=Number(d.stars[n-1]||0)
+      const action=current?'DEPLOY ›':locked?'LOCKED':'★'.repeat(rating)+'☆'.repeat(3-rating)
+      return '<button style="--inkSite:'+site.accent+'" data-sector="'+n+'" '+(locked?'disabled':current?'class="here"':'')+'>'+
+        '<b>'+String(n).padStart(2,'0')+'</b><span>'+site.name+'<small>'+site.hint+'</small></span><em>'+action+'</em></button>'
+    }).join('')
+    const score=Campaign.tourScore(tour)
+    const prize=d.weaponLv<LAST_WEAPON?WEAPONS[d.weaponLv+1].name:'1,000 coins'
+    U.$('#tourPrize').textContent=score.paid?'Tour reward earned · '+score.stars+'/15 ★':
+      'Clear all five with 10+ stars for '+prize+' · '+score.stars+'/15 ★'
+    const next=Campaign.perks.find(([goal])=>goal>stars)
+    const active=Campaign.perks.filter(([goal])=>goal<=stars).map(p=>p[1])
+    U.$('#perks').innerHTML='<b>★ '+stars+' · '+(next?'At '+next[0]+' stars':'All perks active')+'</b>'+
+      (next?next[1]:'')+(active.length?'<small>Active · '+active.join(' / ')+'</small>':'')
+    U.$('#contract').innerHTML='<b>Daily mission · resets at 00:00 UTC</b>'+this.dailyBrief()
+    U.$('#route .panel').scrollTop=0
   },
   // ---------- daily gift ----------
   showDaily() {
@@ -178,7 +217,7 @@ const UI = {
     this.show('missions')
     const d = Save.d
     U.$('#msCoins').textContent = U.fmt(d.coins)
-    U.$('#msList').innerHTML = MILESTONES.map((m, i) => {
+    U.$('#msList').innerHTML = '<div class="intel"><b>Daily campaign mission</b>'+this.dailyBrief()+'</div>'+MILESTONES.map((m, i) => {
       const st = Game.milestone(m)
       const pct = st.done ? 100 : Math.round(st.have / st.goal * 100)
       const btn = st.done ? '<button class="btn" disabled>DONE</button>' : st.ready ? '<button class="btn claim" data-i="' + i + '"><i class="coin"></i>' + U.fmt(st.reward) + '</button>' : '<button class="btn buy" disabled><i class="coin"></i>' + U.fmt(st.reward) + '</button>'
@@ -258,6 +297,15 @@ const UI = {
     this.show('results')
     U.$('#bossbar').hidden = true; this.hint(null)
     const won = run.won
+    const info=U.$('#rIntel')
+    info.hidden=!!run.raid
+    if(!run.raid){
+      const dest=run.won?Save.d.level:run.n,site=Campaign.site(dest)
+      const perk=Campaign.perks.find(([goal])=>goal>Campaign.stars())
+      const progress=run.unlock?'Unlocked · '+run.unlock:perk?'★ '+Campaign.stars()+'/'+perk[0]+' · '+perk[1]:'All perks active'
+      info.innerHTML=(run.tourPrize?'<b>Tour reward · '+run.tourPrize+'</b>':'')+'<b>'+(run.won?'Next · ':'')+site.name+' · '+site.hint+'</b>'+progress+
+        '<small>'+(run.jobPaid?'Daily bonus · +150 coins banked':this.dailyBrief())+'</small>'
+    }
     U.$('#rPair').hidden = !!run.raid
     U.$('#rStars').hidden = !won || run.raid
     clearInterval(this._cnt)

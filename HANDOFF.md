@@ -33,6 +33,9 @@ Download realistic-zombie-man.glb, zombie-woman-character.glb and zombie-office-
 - `dev/`: tests and tools. Run `npm install` once; they use the installed Chrome.
 
 ## Tuning
+- The Route screen groups sectors into tours of five. Each tour awards the next permanent rifle once all five are cleared with at least ten total stars. At the weapon cap it pays 1,000 coins instead. Perks derive from best stars across the campaign. Save.d.tours records paid tours.
+- Campaign and Districts in game/js/campaign.js control the daily campaign objective, perks, tour reward and scenery. The 150-coin daily payment is separate from the ad-eligible level total and resets at midnight UTC. The raid uses a rotating environment without campaign perks.
+- Run node dev/campaign.cjs for route, progression and persistence checks.
 - Campaign stages use makeLevel() in game.js. Start with 300 zombies and add 20 per sector up to 420. The last kill starts a 1.7-second warning before the boss arrives alone.
 - Prices and upgrade strength: `ECON` at the top of `game.js`. Daily gift: `DAILY`. Missions: `MILESTONES`.
 - Zombie stats: `ZTYPES` in `entities.js`. Weapon stats and ranges: `WEAPONS` in `weapons.js`.
@@ -62,7 +65,7 @@ Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 - Run node dev/raid.cjs for phone and tablet checks. Pass --webkit after installing Playwright WebKit for a second browser engine.
 - A dodge in the last 380 ms of a rock attack earns four coins and adds charge or extends an active Overdrive.
 
-- Use Space or tap Overdrive for four seconds of rapid fire at full charge. Time and kills build charge. Close-range strikes clear enemies inside the muzzle.
+- Use Space or tap Overdrive for at least four seconds of rapid fire at full charge. Time and kills build charge. Close-range strikes clear enemies inside the muzzle.
 - Directional warnings precede runner attacks. The boss enters frenzy at 45% health and adds a second landing zone from level 2.
 - `node dev/combat.cjs` checks rapid fire, pause, frenzy, reset and responsive menus.
 - Old store material is pending replacement after gameplay review.

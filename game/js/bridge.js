@@ -155,7 +155,7 @@ const Bridge = {
     scene.background=new T.Color(0x9bd0ed)
     scene.fog=new T.FogExp2(0x819aa9,.014)
     scene.add(new T.HemisphereLight(0xe4edff,0x756d6a,1.06))
-    const rim=new T.DirectionalLight(0xbadfff,1.82)
+    const rim=this.rim=new T.DirectionalLight(0xbadfff,1.82)
     rim.position.set(6,5,-11);scene.add(rim)
     const parts=[], box=(x,y,z,w,h,d,color)=>parts.push(Geo.P(Geo.box(w,h,d),color,x,y,z))
     const mesh=(a,material=new T.MeshLambertMaterial({vertexColors:true}))=>{
@@ -192,9 +192,9 @@ const Bridge = {
     g.fillRect(0,0,512,1)
     const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
     tex.wrapT=T.RepeatWrapping;tex.repeat.y=10;tex.anisotropy=4
-    const road=new T.Mesh(new T.BoxGeometry(14,1,140),new T.MeshLambertMaterial({map:tex}))
+    const road=this.road=new T.Mesh(new T.BoxGeometry(14,1,140),new T.MeshLambertMaterial({map:tex}))
     road.position.set(0,-.5,-55);road.receiveShadow=true;scene.add(road)
-    box(0,-38,-45,310,1,280,0x437b92)
+    const skyline=[]
     for(const s of [-1,1]){
       box(6.94*s,.18,-55,.26,.36,140,0x786e69)
       for(let i=0;i<55;i++)box(6.94*s,.55,10-i*2.45,.1,.98,.12,0x48484a)
@@ -204,6 +204,7 @@ const Bridge = {
         box(7.55*s,-.6,z,1.25,.2,7,0x434952)
         for(let j=0;j<13;j++)box(s*7.55,-.44,z-3+j*.5,1.2,.15,.14,0x85898a)
       }
+      const start=parts.length
       for(let i=0;i<36;i++){
         const x=s*(20+Math.floor(i/12)*14+WR()*5),z=12-i%12*12-WR()*3
         const h=wr(18,37)+(i>11?12:0),w=wr(6,10)
@@ -217,7 +218,11 @@ const Bridge = {
         for(let j=-3;j<=3;j++)box(x-s*w/2,h/2-38,z+j,.26,h,.23,0x7b8990)
         for(let j=0;j<4;j++)box(x+wr(-2,2),h-38,z+wr(-2,2),wr(.6,2),wr(1,5),1.6,0x506377)
       }
+      skyline.push(...parts.splice(start))
     }
+    box(0,-38,-45,310,1,280,0x437b92)
+    skyline.push(parts.pop())
+    this.city=mesh(skyline)
     for(const s of [-1,1]){
       box(6.7*s,8,-48,1.2,19,2.4,0xac3e31)
       for(let j=0;j<8;j++)box(s*6.7,8-j,-48+j*4,.1,16-j*2,.1,0x713e36)

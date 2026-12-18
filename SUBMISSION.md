@@ -10,9 +10,11 @@ Review build. The existing store media shows the earlier version. Hold all cover
 Defend a suspension bridge against a zombie horde. Shoot the blue targets to earn guns and supplies, shoot open explosive containers and dodge a giant’s attacks.
 
 **Full description:**
-Horde Gunners is a fast arcade squad shooter. Your soldiers hold a bridge above a ruined city and fire on their own. Slide them left and right while the horde shambles, runs and sprints toward you. Watch the edges of the screen for flanking runners. Charge Overdrive through time and kills, then trigger four seconds of rapid fire. Clear every zombie on the bridge to draw out the giant boss, then dodge the debris it throws.
+Horde Gunners is a fast arcade squad shooter. Lead an auto-firing squad from a flooded city through a container port, a snowy pass, a refinery and a neon skyline. Slide them left and right while the horde shambles, runs and sprints toward you. Watch the edges of the screen for flanking runners. Charge Overdrive through time and kills, then trigger rapid fire. Clear every zombie on the bridge to draw out the giant boss, then dodge the debris it throws.
 
 Land 20 shots on the blue target to unlock the AK-47 from the starting rifle. Keep shooting targets for reinforcements, fire rate upgrades and healing. Shoot the numbered red containers on the right to unleash a blast or upgrade your weapons.
+
+Replay sectors from the Route screen to improve your stars. Clear all five sectors in a tour with at least ten stars in total to unlock your next permanent rifle. A rotating daily campaign mission pays 150 coins.
 
 Try the daily raid with two riflemen and 45 seconds on the clock. Chain kills for a personal best and earn 75 coins for your first survival each day.
 

@@ -23,7 +23,7 @@
 <script>
   // Loading progress: scripts report as they arrive, then the game reports its build steps.
   var LP = {
-    n: 0, total: 17,
+    n: 0, total: 18,
     set: function (f, m) { var e = document.getElementById('lf'); if (e) e.style.width = Math.round(f * 100) + '%'; if (m) { var t = document.getElementById('lm'); if (t) t.textContent = m } },
     tick: function () { this.n++; this.set(0.05 + 0.6 * this.n / this.total) },
     frame: function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0) }) }) },
@@ -57,12 +57,13 @@
 
   <div id="menu" class="screen" hidden>
     <div class="mtop"><div class="coinbox"><i class="coin"></i><span id="mCoins">0</span></div></div>
-    <div class="kicker">QUARANTINE ZONE</div><div class="logo"><span class="l1">HORDE</span><span class="l2">GUNNERS</span></div>
+    <div class="kicker">HIGHWATER</div><div class="logo"><span class="l1">HORDE</span><span class="l2">GUNNERS</span></div>
     <div class="mmid">
       <div class="mlevel">SECTOR <b id="mLevel">1</b></div>
       <button id="bPlay" class="btn play">DEPLOY <span aria-hidden="true">››</span></button>
       <div class="mrow">
         <button id="bHangar" class="btn sec">UPGRADES<i class="badge" id="upBadge" hidden>!</i></button>
+        <button id="bRoute" class="btn sec">Route</button>
         <button id="bRaid" class="btn sec">Raid</button>
         <button id="bMissions" class="btn sec">MISSIONS<i class="badge" id="msBadge" hidden>!</i></button>
       </div>
@@ -72,6 +73,19 @@
       <button id="bDaily" class="btn small gift">Daily gift<i class="badge" id="dBadge" hidden>!</i></button>
       <button id="bSettings" class="btn small">Settings</button>
       <button id="bCredits" class="btn small">Credits</button>
+    </div>
+  </div>
+
+  <div id="route" class="screen dim" hidden>
+    <div class="panel">
+      <div class="tourBar"><button id="tourPrev" aria-label="Previous tour">‹</button>
+        <h2 id="tourLabel"></h2><button id="tourNext" aria-label="Next tour">›</button></div>
+      <div id="stops"></div>
+      <div id="tourPrize"></div>
+      <small>Earn three stars by keeping everyone alive with at least 60% average health.</small>
+      <div class="intel" id="perks"></div>
+      <div class="intel" id="contract"></div>
+      <button class="btn sec" id="routeBack">Back</button>
     </div>
   </div>
 
@@ -189,6 +203,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     <div class="panel">
       <h2 id="rTitle">LEVEL 1 CLEARED!</h2>
       <div class="stars" id="rStars"><i></i><i></i><i></i></div>
+      <div id="rIntel" class="intel"></div>
       <div class="rlines" id="rLines"></div>
       <div class="rtotal"><i class="coin big"></i><span id="rTotal">+0</span></div>
       <div class="pair" id="rPair"><button class="btn reward" id="rDouble" hidden>🎬 Double coins</button><button class="btn sec" id="rUpg">Upgrades</button></div>
@@ -216,6 +231,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <script defer src="js/effects.js" onload="LP.tick()"></script>
 <script defer src="js/ui.js" onload="LP.tick()"></script>
 <script defer src="js/portal.js" onload="LP.tick()"></script>
+<script defer src="js/campaign.js" onload="LP.tick()"></script>
 <script defer src="js/game.js" onload="LP.tick()"></script>
 </body>
 </html>
