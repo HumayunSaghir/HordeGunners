@@ -27,7 +27,7 @@
     set: function (f, m) { var e = document.getElementById('lf'); if (e) e.style.width = Math.round(f * 100) + '%'; if (m) { var t = document.getElementById('lm'); if (t) t.textContent = m } },
     tick: function () { this.n++; this.set(0.05 + 0.6 * this.n / this.total) },
     frame: function () { return new Promise(function (r) { requestAnimationFrame(function () { setTimeout(r, 0) }) }) },
-    done: function () { var e = document.getElementById('loading'); if (!e) return; e.style.opacity = '0'; setTimeout(function () { e.remove() }, 450) },
+    done: function () { var e = document.getElementById('loading'); if (!e) return; e.style.pointerEvents = 'none'; e.style.opacity = '0'; setTimeout(function () { e.remove() }, 450) },
     fail: function (msg) { var t = document.getElementById('lm'); if (t) { t.textContent = msg; t.style.textTransform = 'none'; t.style.maxWidth = '80vw'; t.style.textAlign = 'center' } }
   }
 </script>
