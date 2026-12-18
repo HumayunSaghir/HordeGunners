@@ -11,7 +11,9 @@ function watch(p, errs) {
   p.on('pageerror', e => errs.push('PAGEERROR ' + e.message))
   p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') { const t = m.text(); if (!/GPU stall|GL Driver Message|Automatic fallback to software WebGL/.test(t) && !(/status of 404/.test(t) && /favicon\.ico/.test(m.location().url || ''))) errs.push(m.type() + ': ' + t.slice(0, 300)) } })
 }
+// Tests drive every menu button, so the progressive unlocks are opened (dev/smoke.cjs checks the gating itself).
 const ready = p => p.waitForFunction(() => typeof Game !== 'undefined' && Game.state === 'menu', null, { timeout: 90000 })
+  .then(() => p.evaluate(() => { window.__allUnlocked = true; if (Game.state === 'menu') UI.showMenu() }))
 // The scripted player: picks the best spot across the road every frame (crates, gates, dodging rocks,
 // avoiding zombies that are about to hit) and slides there at a human-like speed.
 const BOT = `window.__bot = function (h) {

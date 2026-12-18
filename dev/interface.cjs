@@ -15,7 +15,7 @@ async function run(){
       await p.waitForTimeout(200)
       const issues=await p.evaluate(()=>{
         const logo=document.querySelector('#menu .logo')
-        const buttons=[...document.querySelectorAll('#menu button')]
+        const buttons=[...document.querySelectorAll('#menu button')].filter(b=>!b.closest('[hidden]'))
         const bad=buttons.filter(b=>{
           const r=b.getBoundingClientRect()
           return r.width<44 || r.height<44 || r.left<0 || r.right>innerWidth+1 ||

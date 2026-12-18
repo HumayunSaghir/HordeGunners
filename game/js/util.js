@@ -49,6 +49,8 @@ const SAVE_DEFAULTS = {
   quality: -1,       // -1 = automatic, 0 low, 1 medium, 2 high
   tut: 0,            // tutorial steps already shown (bit flags)
   plays: 0,
+  chestAt: 0,        // minutes since 1970 when the free supply crate is ready again
+  seen: 0,           // menu features whose NEW tag was already opened (bit flags)
   clearedOps:0,medals:0,mastery:[],scores:[],week:0,weekProgress:0,callSign:0,
   kit:0, formation:0, uniform:0, colors:0,
   tours: '',
@@ -64,7 +66,7 @@ const SAVE_LIMITS = {
   kit:[0,2],formation:[0,2],uniform:[0,6],colors:[0,127],clearedOps:[0,31],medals:[0,31],
   jobDay:[0,1e7], jobCount:[0,1000], raidDay:[0,1e7], raidBest:[0,1e9],
   level: [1, 9999], best: [1, 9999], coins: [0, 1e12], squad: [1, 6], dmgLv: [0, 60], rateLv: [0, 40],
-  weaponLv: [0, 19], streak: [0, 7], crates: [0, 1e12], bosses: [0, 1e12], aKill: [0, 99], aCrate: [0, 99], aBoss: [0, 99], aLevel: [0, 99], bestCombo: [0, 1e6], day: [0, 1e7], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
+  weaponLv: [0, 19], streak: [0, 7], crates: [0, 1e12], bosses: [0, 1e12], aKill: [0, 99], aCrate: [0, 99], aBoss: [0, 99], aLevel: [0, 99], bestCombo: [0, 1e6], day: [0, 1e7], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9], seen: [0, 255], chestAt: [0, 1e8],
 }
 
 const Save = {

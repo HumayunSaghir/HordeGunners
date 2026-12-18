@@ -31,22 +31,22 @@ const Ents = {
     this.mat = Chars.material(low)
     this.dmat = Chars.depthMaterial()
     Infected.init(scene)
-    this.sc = new Crowd(scene, 'soldier', 24, this.mat, this.dmat)
+    this.sc = new Crowd(scene, 'soldier', 32, this.mat, this.dmat)
     for (let i = 0; i < this.zMax; i++) this.zombies.push({ alive: false, dying: 0, id: i, look: { c0: [0, 0, 0], c1: [0, 0, 0], c2: [0, 0, 0, 8], c3: [0, 0, 0], blood: 0, glow: 1, seed: 0 } })
     // Guns: one instanced mesh per model (the whole squad carries the same gun).
     const gunMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })
     this.gunGeo = Chars.guns
     this.gunMesh = {}
     for (const k in this.gunGeo) {
-      const im = new T.InstancedMesh(this.gunGeo[k], gunMat, 13)
+      const im = new T.InstancedMesh(this.gunGeo[k], gunMat, 24)
       im.instanceMatrix.setUsage(T.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.castShadow = q >= 1
       scene.add(im); this.gunMesh[k] = im
     }
     // Ring under each gunner: easy to find your own squad in a crowd.
     const rg = new T.RingGeometry(0.56, 0.62, 28); rg.rotateX(-Math.PI / 2)
-    this.rings = new T.InstancedMesh(rg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.68, depthWrite: false, fog: false, toneMapped:false }), 13)
+    this.rings = new T.InstancedMesh(rg, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.68, depthWrite: false, fog: false, toneMapped:false }), 24)
     this.rings.frustumCulled = false; this.rings.renderOrder = 2; this.rings.count = 0
-    for (let i = 0; i < 13; i++) this.rings.setColorAt(i, new T.Color(1, 1, 1))
+    for (let i = 0; i < 24; i++) this.rings.setColorAt(i, new T.Color(1, 1, 1))
     scene.add(this.rings)
     // Soft blob shadows when real shadows are off (Low quality).
     {

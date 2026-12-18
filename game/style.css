@@ -485,3 +485,28 @@ button:focus-visible,input:focus-visible {outline:3px solid #fff;outline-offset:
  #field .panel {width:min(95vw,760px)}
  #sorties {display:grid;grid-template-columns:1fr 1fr}
 }
+
+/* Progressive menu: NEW tags and the next-unlock teaser. */
+#mNext {text-align:center;font:700 .78em/1.2 Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:#ffb07a;min-height:1em}
+#mNext:empty {display:none}
+#menu .btn.isNew::after {content:'NEW';position:absolute;top:-7px;right:0;padding:1px 5px;border-radius:2px;background:#ffd23a;color:#1a1206;font:900 10px/14px var(--heavy);letter-spacing:.05em;animation:newTag 1s ease-in-out infinite}
+@keyframes newTag {50% {opacity:.5}}
+#menu .modes .btn {position:relative}
+#rUpg.callout {border-color:#ffd23a;color:#ffe27a;box-shadow:0 0 0 2px #ffd23a55,0 0 18px #ffb02e66;animation:callout 1.1s ease-in-out infinite}
+@keyframes callout {50% {box-shadow:0 0 0 4px #ffd23a33,0 0 26px #ffb02e99}}
+/* Field upgrade cards: large, high-contrast and readable at a glance on phones. */
+#fieldPick {width:min(96vw,560px);gap:8px}
+#fieldPick button {min-height:84px;font:800 clamp(14px,2.4vmin,17px)/1.15 var(--font);padding:10px 6px;border-width:2px;border-radius:6px;box-shadow:0 6px 18px #0009;animation:cardIn .25s ease-out both}
+#fieldPick button:nth-child(2) {animation-delay:.05s}
+#fieldPick button:last-child {animation-delay:.1s}
+#fieldPick small {font:600 clamp(12px,1.9vmin,14px)/1.2 var(--font);margin-top:5px;color:#cfe6ee}
+@keyframes cardIn {from {transform:translateY(-14px) scale(.92);opacity:0}}
+@media(max-width:420px){#fieldPick button{font-size:14px;padding:8px 4px;min-height:92px}#fieldPick small{font-size:12px}}
+
+/* Free supply crate in the menu bar. */
+#bChest {display:flex;align-items:center;gap:6px;height:44px;padding:0 12px;border:1px solid #ffd23a;border-radius:4px;background:#3a2a08e6;color:#ffe27a;font:800 13px var(--font);letter-spacing:.04em;text-transform:uppercase;cursor:pointer;animation:callout 1.1s ease-in-out infinite}
+#bChest .mark {width:20px;height:20px}
+@media(max-aspect-ratio:1/1) {
+ .mtop #bChest {grid-column:1/-1;justify-content:center;height:44px;padding:0 6px;font-size:11px;order:3}
+}
+#menu .btn.isNew .badge {display:none}

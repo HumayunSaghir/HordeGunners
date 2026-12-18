@@ -11,11 +11,31 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   await p.goto(url()); await ready(p)
   ok('loads to the menu', true, ((Date.now() - t0) / 1000).toFixed(1) + ' s')
   ok('menu visible, HUD hidden', await p.evaluate(() => !U.$('#menu').hidden && U.$('#hud').hidden))
+  // Progressive menu, NEW tags, the free crate and the first-visit start.
+  const gate = await p.evaluate(() => {
+    const vis = () => UI.unlocks.map(u => u[0]).filter(id => !U.$(id).hidden).join(',')
+    window.__allUnlocked = false
+    const keep = { ...Save.d }
+    Save.d.level = 1; UI.showMenu(); const a = vis() + '|' + U.$('#mNext').textContent + '|' + U.$('#bChest').hidden
+    Save.d.level = 6; Save.d.seen = 0; UI.showMenu(); const b = vis() + '|' + U.$('#bField').classList.contains('isNew')
+    U.$('#bField').click(); UI.hideAll(); UI.showMenu(); const c = U.$('#bField').classList.contains('isNew') + '|' + U.$('#bHangar').classList.contains('isNew')
+    const before = Save.d.coins; U.$('#bChest').click(); const d = (Save.d.coins - before) + '|' + U.$('#bChest').hidden + '|' + Game.chestReady()
+    Object.defineProperty(navigator, 'webdriver', { get: () => false, configurable: true })
+    Save.d.level = 1; Save.d.plays = 0; const e = Game.firstVisit(); Save.d.plays = 3; const f = Game.firstVisit()
+    Object.assign(Save.d, keep); window.__allUnlocked = true; UI.hideAll(); UI.showMenu()
+    return [a, b, c, d, e, f]
+  })
+  ok('new players see only Deploy, with the next unlock named', gate[0] === '|Next unlock · Upgrades at sector 02|true', gate[0])
+  ok('sector 6 opens Upgrades to Field ops with NEW tags', gate[1] === '#bHangar,#bDaily,#bMissions,#bRoute,#bField|true', gate[1])
+  ok('opening a feature clears only its NEW tag', gate[2] === 'false|true', gate[2])
+  ok('free crate pays once, then waits', /^\d+\|true\|false$/.test(gate[3]) && +gate[3].split('|')[0] > 0, gate[3])
+  ok('first visit goes straight into play, later visits use the menu', gate[4] === true && gate[5] === false, gate[4] + ' ' + gate[5])
   ok('loading screen removed', await p.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 5000 }).then(() => true, () => false))
   await p.click('#bPlay', { force: true })
   ok('PLAY starts level 1', await p.evaluate(() => Game.state === 'play' && Game.L.n === 1))
   ok('drag hint shown', await p.evaluate(() => !U.$('#hint').hidden), await p.evaluate(() => U.$('#hintText').textContent))
   // Keyboard movement.
+  await p.waitForFunction(() => Game.t > 0.4, null, { timeout: 30000 })
   const x0 = await p.evaluate(() => Game.squadX)
   await p.keyboard.down('KeyD'); await p.waitForTimeout(1200); await p.keyboard.up('KeyD')
   const x1 = await p.evaluate(() => Game.squadX)
@@ -44,7 +64,7 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
     Sound.unlock(); await new Promise(r => setTimeout(r, 200))
     const names = ['hit', 'crate', 'kill', 'groan', 'coin', 'pickup', 'gate', 'hurt', 'fall', 'whoosh', 'roar', 'click', 'win', 'lose', 'attack', 'rack', 'tick']
     // Wait for the gun recordings and the three music tracks to decode.
-    for (let i = 0; i < 100 && !(Object.keys(Sound.shots).length === 2 && Object.values(Sound.shots).every(l => l.length) && ['menu', 'battle', 'boss'].every(k => Sound.tracks[k] && Sound.tracks[k].buf)); i++) await new Promise(r => setTimeout(r, 100))
+    for (let i = 0; i < 100 && !(Object.keys(Sound.shots).length === 5 && Object.values(Sound.shots).every(l => l.length) && ['menu', 'battle', 'boss'].every(k => Sound.tracks[k] && Sound.tracks[k].buf)); i++) await new Promise(r => setTimeout(r, 100))
     for (const w of WEAPONS) { Sound.last = {}; Sound.shot(w.snd, 3, 1) }
     for (const n of names) { Sound.last = {}; Sound[n]() }
     Sound.last = {}; Sound.explode(true); Sound.rail(.8); Sound.star(0); Sound.combo(10)
@@ -52,7 +72,7 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
     for (const m of ['menu', 'boss', 'play']) { Sound.setMusic(m); keys.push(Sound.curKey) }
     return Sound.ctx.state + ' guns=' + Object.values(Sound.shots).map(l => l.length).join('') + ' music=' + keys.join(',')
   })
-  ok('all sounds, two rifle sample banks and 3 music tracks play', /running guns=\d{2} music=menu,boss,battle/.test(snd) && !/guns=\d*0/.test(snd), snd)
+  ok('all sounds, five rifle sample banks and 3 music tracks play', /running guns=\d{5} music=menu,boss,battle/.test(snd) && !/guns=\d*0/.test(snd), snd)
   // First-level hints: container, then reward rail.
   const hints = await p.evaluate(async () => {
     Save.d.tut = 1; Game.start(1); const seen = []

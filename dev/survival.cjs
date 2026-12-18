@@ -56,7 +56,7 @@ async function test(){
         check(r.options.length===3 && new Set(r.options).size===3,'distinct field choices')
         r.options[0]=i
         Tactics.choose(0)
-        check(!r.options && [r.pierce,r.guard,r.hunter,Game.aliveCount()===10,r.rateMul>1.4,r.charge===100][i],'choice '+i)
+        check(!r.options && [r.pierce,r.guard,r.hunter,Game.aliveCount()===11,r.rateMul>1.4,r.charge===100][i],'choice '+i)
       }
       Game.toMenu()
     })

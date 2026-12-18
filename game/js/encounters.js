@@ -86,7 +86,7 @@ const Encounters = {
   shot(x,y,z,tx,tz,dur,kind,radius,damage){
     const r=Ents.throwRock(x,y,z,U.clamp(tx,-5.8,5.8),tz,dur,radius)
     r.kind=kind
-    r.damage=damage
+    r.damage=Math.ceil(damage*Game.early())
     if(!this.styles){
       const style=(geo,color,emissive)=>[geo,new T.MeshStandardMaterial({color,emissive,roughness:.58,flatShading:true})]
       this.styles={

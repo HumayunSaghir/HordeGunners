@@ -22,7 +22,7 @@ const assert=require('node:assert/strict')
      for(const [id,w] of WEAPONS.entries()){
        if(id && !Game.buy('weapon'))throw Error('Purchase '+id)
        Game.start(1)
-       if(w.n!==1 || w.rate>.16 || !['ak47','m4'].includes(w.snd) || Game.run.wpn!==id || !ASSET_SFX[w.snd] || guns.has(w.gun))throw Error(w.name)
+       if(w.n!==1 || w.rate>.16 || !['smg','ak47','m4','lmg','dmr'].includes(w.snd) || Game.run.wpn!==id || !ASSET_SFX[w.snd] || guns.has(w.gun))throw Error(w.name)
        guns.add(w.gun)
        Game.step(.016)
        Game.draw(.016)

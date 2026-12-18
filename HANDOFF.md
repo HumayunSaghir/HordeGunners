@@ -45,7 +45,7 @@ Download realistic-zombie-man.glb, zombie-woman-character.glb and zombie-office-
 - Campaign stages use makeLevel() in game.js. Start with 300 zombies and add 20 per sector up to 420. The last kill starts a 1.7-second warning before the boss arrives alone.
 - Prices and upgrade strength: `ECON` at the top of `game.js`. Daily gift: `DAILY`. Missions: `MILESTONES`.
 - Zombie stats: `ZTYPES` in `entities.js`. Weapon stats and ranges: `WEAPONS` in `weapons.js`.
-- Squad limit: `MAX_SQUAD` (13) in `game.js`
+- Squad limit: `MAX_SQUAD` (20) in `game.js`. The permanent squad tops out at 13; supply rewards (+2), Reinforce (+3) and rescues grow it to 20 within a sector.
 
 ## Tests (run one at a time)
 | Command | Checks |
@@ -82,13 +82,25 @@ Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 - Boss: armor plate (gold ring) on one shoulder, a second plate at 72% health, frenzy at 45%, armor stripped and the boss charging at 30%. The kill plays in slow motion with a camera push-in, and the squad ceases fire.
 - Last stand: the final gunner gets 3 s of shield and a full Overdrive.
 - Weapon mastery: kills per rifle give ranks at 150/600/1,500. Rank 2 rifles unlock up to three elite gunners; rank 3 unlocks the gilded uniform. Medals pay 75 coins once each. Run `node dev/operations.cjs`.
-- Kill streak: coins every 30 kills; the banner shows at 30, 60 and every 150, and once per run for a new record streak (record ≥ 40).
+- Kill streak: coins every 30 kills; the banner shows at 30, 60 and every 150, and once per run for a new record streak (record ≥ 40). Streak banners are "minor": they never replace a callout that is still showing (`UI.banner(..., minor)`).
 
 ## Difficulty (18 Dec 2026)
-- Zombie health: ×1.09 per sector up to sector 6, then ×1.13. Boss: ×1.16, then ×1.18.
-- Ground hazards deal 35% damage in sector 1 and 70% in sector 2, so a player who never moves still clears sector 1.
+- Zombie health: ×1.09 per sector up to sector 6, then ×1.105. Boss: ×1.16, then ×1.15. Damage upgrades cost ×1.3 per level, fire rate ×1.35.
+- `Game.early()` scales all damage to the squad (zombies, boss hits, thrown debris, ground hazards) to 40% in sector 1 and 70% in sector 2. A player who never moves clears sector 1 without losses.
 - Strong scripted player that buys upgrades (`node dev/progress.cjs 30 6`): first try through sector 25, first retries at 26–30. Sectors last 35–70 s.
 - Frame rate (Intel UHD laptop, 1366×768, about 240 zombies): 59 fps on desktop (dynamic resolution may drop to 80% there), 59.7 fps in phone emulation.
+
+## First session and menu (19 Dec 2026)
+- First visit: a new save (no plays, sector 1) skips the menu and starts sector 1 at once (`Game.firstVisit()`). Automated browsers (navigator.webdriver) keep the menu.
+- The menu opens up as the campaign advances (`UI.unlocks`): Upgrades and Daily gift at sector 2, Missions 3, Route 4, Field ops 6, Daily raid 8, Survival 11. Each new button shows a NEW tag until opened (`Save.d.seen`), and a line under Deploy names the next unlock. Tests open everything via `window.__allUnlocked` in `dev/lib.cjs`; `dev/smoke.cjs` checks the gating itself.
+- Free supply crate in the menu bar from sector 3: 40 + 15 × sector coins (sector capped at 60), refills 3 hours after each claim (`Save.d.chestAt`, minutes).
+- Early results screens (up to sector 4) pulse the Upgrades button when something is affordable.
+
+## Feel (19 Dec 2026)
+- Five gunshot families (`snd` in weapons.js): smg (two starter rifles), ak47, m4, lmg (rate < 0.085 s) and dmr (damage ≥ 2.3). Re-bake only the gunshots with `node dev/bake/audio-bake.cjs --sfx`.
+- Tracers get thicker and longer with each tier (`th`, `len`) and are coloured by family.
+- A new gun from the supply target is an event: "NEW GUN" banner, flash, shake, a full-squad volley and a short hit-stop. Hit-stops (`Game.hitStop`, real seconds at 22% speed) also play at 12 kills in one blast chain and when boss armor breaks.
+- Field upgrade cards are larger (84–92 px tall) and slide in; at most 12 small damage numbers float at once.
 
 ## Earlier build results (before the combat revision)
 - All tests pass, with no console errors.

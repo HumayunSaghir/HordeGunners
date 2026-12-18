@@ -91,6 +91,12 @@ const UI = {
     Field.bind(on)
     Survival.bind(on)
     on('#bPlay', () => Game.start())
+    on('#bChest', () => {
+      const c = Game.claimChest()
+      if (c) { this.toast('Supply crate · +' + c + ' coins · next in 3 h'); this.coinBurst(U.$('#bChest')); Sound.coin() }
+      this.showMenu()
+    })
+    for (const [id] of this.unlocks) U.$(id).addEventListener('click', () => this.seenUnlock(id), true)
     on('#bRoute',()=>this.showRoute())
     on('#routeBack',()=>this.showMenu())
     on('#tourPrev',()=>this.showRoute(this.tour-1))
@@ -190,6 +196,32 @@ const UI = {
     U.$('#mCoins').textContent = U.fmt(d.coins)
     U.$('#mSub').textContent = Math.min(13,d.squad+7) + ' gunners  /  ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free gunner' : '')
     U.$('#upBadge').hidden = !Game.canAffordAny()
+    this.gateMenu()
+    U.$('#bChest').hidden = !Game.chestReady()
+  },
+  // Features open one at a time as the campaign advances, so a new player sees one clear choice.
+  unlocks: [['#bHangar','Upgrades',2],['#bDaily','Daily gift',2],['#bMissions','Missions',3],['#bRoute','Route',4],
+    ['#bField','Field ops',6],['#bRaid','Daily raid',8],['#bSurvival','Survival',11]],
+  gateMenu() {
+    const d = Save.d
+    let next = null
+    this.unlocks.forEach(([id, name, at], i) => {
+      const el = U.$(id), open = d.level >= at || window.__allUnlocked // (automated tests only)
+      el.hidden = !open
+      el.classList.toggle('isNew', open && !(d.seen & (1 << i)))
+      if (!open && !next) next = [name, at]
+    })
+    for (const row of ['.modes', '.mrow']) {
+      const box = U.$('#menu ' + row), n = [...box.children].filter(b => !b.hidden).length
+      box.hidden = !n
+      box.style.gridTemplateColumns = 'repeat(' + Math.max(1, n) + ',1fr)'
+    }
+    U.$('#mNext').textContent = next ? 'Next unlock · ' + next[0] + ' at sector ' + String(next[1]).padStart(2, '0') : ''
+  },
+  seenUnlock(id) {
+    const i = this.unlocks.findIndex(u => u[0] === id)
+    if (i >= 0 && !(Save.d.seen & (1 << i))) { Save.d.seen |= 1 << i; Save.write() }
+    U.$(id)?.classList.remove('isNew')
   },
   dailyBrief(){
     const j=Campaign.job()
@@ -375,6 +407,8 @@ const UI = {
     U.$('#rPair').classList.toggle('single', dbl.hidden)
     U.$('#rNext').textContent = won ? 'NEXT SECTOR' : 'TRY AGAIN'
     U.$('#rUpg').innerHTML = 'Upgrades' + (Game.canAffordAny() ? ' <i class="badge" style="position:static;display:inline-block"></i>' : '')
+    // Early on, point straight at the coins-to-power loop.
+    U.$('#rUpg').classList.toggle('callout', Game.canAffordAny() && Save.d.level <= 4)
   },
   // Hide rewarded buttons the moment ads become unavailable.
   refreshAds() {
@@ -398,7 +432,11 @@ const UI = {
     this.hintUntil = autoHide ? (Game.t || 0) + Math.min(2.6, autoHide) : 0
     if (autoHide) this._hintTimer = setTimeout(() => this.hint(null), autoHide * 1000)
   },
-  banner(text, color, dur) {
+  // Minor banners (streaks) never cut off a callout that is still on screen.
+  banner(text, color, dur, minor) {
+    const now = performance.now()
+    if (minor && now < (this._bannerUntil || 0)) return
+    if (!minor) this._bannerUntil = now + (dur || 1.2) * 700
     const b = U.$('#banner')
     b.textContent = text; b.style.color = color || '#fff'
     b.style.setProperty('--bd', (dur || 1.2) + 's')
@@ -425,7 +463,7 @@ const UI = {
     f.on = true; f.text = text; f.x = x + U.rand(-0.25, 0.25); f.y = y; f.z = z; f.color = color; f.scale = scale || 1; f.t = 0; f.life = coin ? 0.8 : 0.7; f.coin = !!coin
   },
   dmgNum(v, x, y, z, big) {
-    if ((!big && z < -6) || this.activeFloats > 22 || (z < -30 && Math.random() < 0.5)) return // keep the screen readable in big fights
+    if ((!big && z < -6) || this.activeFloats > (big ? 22 : 12) || (z < -30 && Math.random() < 0.5)) return // keep the screen readable in big fights
     const txt = String(Math.max(1, Math.round(v * 10))) // shown ×10: bigger numbers feel better
     this.floatText(txt, x, y, z, big ? '#ffe08a' : '#ffffff', big ? 1.25 : 0.8)
   },

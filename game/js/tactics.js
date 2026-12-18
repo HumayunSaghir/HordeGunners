@@ -11,7 +11,7 @@ const Tactics={
     ['Cobalt',0x147cdd,0x0b62ce],['Ember',0xe06629,0x693725],
     ['Glacier',0xa5ebf8,0x285f85],['Violet',0xbf71ff,0x603890],['Viper',0x68df80,0x1a6450],['Gilded',0xe1aa52,0x262f36],['Arctic',0xd6edfa,0x384c64]
   ],
-  columns(n,shape){return shape===1?5:shape===2?2:n>=10?4:3},
+  columns(n,shape){return shape===1?(n>=15?6:5):shape===2?(n>=12?3:2):n>=15?5:n>=10?4:3},
   setup(r){
     const kit=Save.d.kit
     r.spread=[.65,1.35,1][kit]
@@ -34,7 +34,7 @@ const Tactics={
       r.guard=true
     }],
     ['Boss hunter','+50% damage against bosses',r=>r.hunter=true],
-    ['Reinforce','Add two riflemen or heal a full squad',()=>{if(!Game.addTemp(2))Game.healAll()}],
+    ['Reinforce','Add three riflemen or heal a full squad',()=>{if(!Game.addTemp(3))Game.healAll()}],
     ['Fast cycle','+22% rate of fire',r=>r.rateMul*=1.22],
     ['Shock ammo','+30% damage and refill Overdrive',r=>{r.dmgMul*=1.3;r.charge=100}],
     ['Blast rounds','Splash damage every second',r=>r.explosive=true],
@@ -108,7 +108,7 @@ const Tactics={
     const add=(center,width,delay,power)=>{
       const span=Game.squadHalf>2.5?1.34:width
       // New players learn the warning in the first sectors before it hurts.
-      r.ground.push({center,width:Math.min(width,span),delay,power:power*(r.n===1?.35:r.n===2?.7:1),site,start:Game.t})
+      r.ground.push({center,width:Math.min(width,span),delay,power:power*Game.early()*(r.n===1?.9:1),site,start:Game.t})
     }
     // Leave at least one clear escape route, even when hugging a rail.
     if(site===0)add(x,2.05,2.35,29)
@@ -237,6 +237,7 @@ const Tactics={
       Sound.plate()
       Game.run.plates++
       UI.banner('ARMOR BROKEN','#ffe194',.64)
+      Game.hitStop=Math.max(Game.hitStop||0,.1);FX.shake=Math.max(FX.shake,.35)
       return dmg+b.max*.065
     }
     return dmg*1.4

@@ -6,8 +6,8 @@
 
 const ECON = {
   recruit: [0, 50, 160, 380, 750, 1300],         // cost to grow the squad from size i to i+1
-  dmgCost: lv => Math.round(35 * Math.pow(1.36, lv)),
-  rateCost: lv => Math.round(45 * Math.pow(1.42, lv)),
+  dmgCost: lv => Math.round(35 * Math.pow(1.3, lv)),
+  rateCost: lv => Math.round(45 * Math.pow(1.35, lv)),
   weaponCost: [0, 120, 400, 900, 1700, 2800, 4200, 6500, 9000, 12500, 15500, 19000, 23000, 27500, 32500, 38000, 44000, 50500, 57500, 65000], // permanent starting weapon
   RATE_MAX: 15, DMG_MAX: 40,
   dmgMul: lv => 1 + 0.15 * lv,
@@ -31,7 +31,8 @@ const MILESTONES = [
   { key: 'aBoss', stat: 'bosses', goals: [1, 5, 15, 40, 100, 250], reward: [60, 200, 500, 1200, 2500, 6000], label: n => 'Defeat ' + n + (n > 1 ? ' bosses' : ' boss') },
   { key: 'aLevel', stat: 'best', goals: [3, 6, 10, 15, 25, 40, 60], reward: [60, 150, 350, 700, 1500, 3000, 6000], label: n => 'Reach level ' + n },
 ]
-const MAX_SQUAD = 13, SQUAD_Z = 0, ROLL_SPEED = 2.9, BOSS_STOP = SQUAD_Z - 3.3
+// Permanent squad tops out at 13; rescues, supplies and field picks can grow it to 20 in a sector.
+const MAX_SQUAD = 20, SQUAD_Z = 0, ROLL_SPEED = 2.9, BOSS_STOP = SQUAD_Z - 3.3
 const SCRATCH_HIT = 14.5 / 24, SCRATCH_LEN = 43 / 24, THROW_RELEASE = 8 / 24
 
 const Game = {
@@ -90,6 +91,9 @@ const Game = {
     this.toMenu(true)
     LP.done()
     Portal.loaded()
+    // A brand-new player goes straight into sector 1: the first tap or drag is already play.
+    // (Automated browsers keep the menu so the tests can drive it.)
+    if (this.firstVisit()) this.start(1)
     setTimeout(() => Sound.preload(), 300) // music downloads after the menu is up
     this.last = performance.now()
     requestAnimationFrame(t => this.loop(t))
@@ -196,7 +200,10 @@ const Game = {
     if (this.state === 'play') {
       // Allow sub-millisecond rAF jitter before scheduling another physics step.
       const n = Math.max(1, Math.ceil(dt * 60 - .04)), h = dt / n
-      for (let i = 0; i < n; i++) this.step(h * this.slow)
+      // Hit-stop: big moments freeze the action briefly in real time.
+      const stop = this.hitStop > 0 ? .22 : 1
+      this.hitStop = Math.max(0, (this.hitStop || 0) - dt)
+      for (let i = 0; i < n; i++) this.step(h * this.slow * stop)
       this.trackFps(dt)
     } else if (this.state === 'menu') this.ambient(dt)
     else if (this.state === 'dead' || this.state === 'results') this.aftermath(dt)
@@ -272,6 +279,18 @@ const Game = {
     if (Ents.boss && Ents.boss.dying > 0) this.updateBoss(dt)
     FX.update(dt * (this.state === 'dead' ? 0.4 : 1))
   },
+
+  // Campaign sectors 1 and 2 teach the threats before they hurt at full strength.
+  early() { const r = this.run; return !r || r.raid || r.op ? 1 : r.n === 1 ? .4 : r.n === 2 ? .7 : 1 },
+  // Free supply crate: refills three hours after each claim, from sector 3 on.
+  chestReady() { return Save.d.level >= 3 && Date.now() / 60000 >= Save.d.chestAt },
+  claimChest() {
+    if (!this.chestReady()) return 0
+    const d = Save.d, c = Math.round(40 + 15 * Math.min(d.level, 60))
+    d.coins += c; d.chestAt = Math.floor(Date.now() / 60000) + 180; Save.write()
+    return c
+  },
+  firstVisit() { return Save.d.plays === 0 && Save.d.level === 1 && !navigator.webdriver },
 
   // ---------------- states ----------------
   toMenu(first) {
@@ -357,7 +376,7 @@ const Game = {
 
   start(n, raid=false, endless=false, sortie=null) {
     this.applyPendingQuality()
-    Sound.unlock()
+    Sound.unlock(); this.hitStop = 0
     n = n || Save.d.level
     Ents.clearAll(); Bullets.clear(); FX.reset(); World.clearDecals()
     const day = this.raidDay()
@@ -518,7 +537,7 @@ const Game = {
     const r = U.rng(n * 9301 + 49297), R = (a, b) => a + r() * (b - a)
     const dur = n === 1 ? 40 : Math.min(46 + n * 2.5, 66)
     // Gentle for the first tour, then steeper so permanent upgrades keep mattering.
-    const hpMul = Math.pow(1.09,Math.min(5,n-1))*Math.pow(1.13,U.clamp(n-6,0,34))
+    const hpMul = Math.pow(1.09,Math.min(5,n-1))*Math.pow(1.105,U.clamp(n-6,0,44))
     const ev = []
     // Put the whole finite formation on the bridge. The rear ranks use the same
     // simulation as the front ranks, so there is no scenery crowd to fade out.
@@ -548,7 +567,7 @@ const Game = {
       hits:Math.ceil((268+Math.min(250,(n-1)*14))*(site===1 ? .75 : 1)),reward:cargo[i]})
     ev.sort((a, b) => a.t - b.t)
     return {
-      n, site, dur, ev, total, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,5))*Math.pow(1.18,U.clamp(n-6,0,34))), spdMul: Math.min(1.18,.8+.035*n)*(site===2 ? .85 : 1),
+      n, site, dur, ev, total, hpMul, bossHp: Math.round(340*Math.pow(1.16,Math.min(n-1,5))*Math.pow(1.15,U.clamp(n-6,0,44))), spdMul: Math.min(1.18,.8+.035*n)*(site===2 ? .85 : 1),
       bossName: Encounters.roster[site].boss,
       throwGap: Math.max(2.2, 5 - 0.2 * n),
     }
@@ -561,7 +580,7 @@ const Game = {
     const next=gun<LAST_WEAPON?Math.max(2,gun+1):null
     const supplies=[
       next ? {name:WEAPONS[next].name, gun:next, hits:next===2?20:35+(next-3)*4} : {name:'Power +15%',icon:'damage',hits:48},
-      this.aliveCount()<MAX_SQUAD ? {name:'+1 Gunner',icon:'shooter',hits:30} : {name:'Heal',icon:'heal',hits:30},
+      this.aliveCount()<MAX_SQUAD ? {name:'+2 Gunners',icon:'shooter',hits:30} : {name:'Heal',icon:'heal',hits:30},
       {name:'Rate +10%',icon:'rate',hits:40},
       {name:'Medkit',icon:'heal',hits:24}
     ]
@@ -577,9 +596,12 @@ const Game = {
     if(item.gun && r.wpn<item.gun){
       r.wpn=item.gun
       Sound.rack()
-      for(const s of this.squad)s.fireT=Math.min(s.fireT,.12)
-    }else if(item.icon==='shooter' && this.addTemp(1)){
-      label='+1 GUNNER'
+      // A new gun is an event: flash, kick and an opening volley from the whole squad.
+      label='NEW GUN · '+WEAPONS[item.gun].name.toUpperCase()
+      World.flash=1.6; FX.shake=Math.max(FX.shake,.32); this.hitStop=.16
+      for(const s of this.squad){s.fireT=0; if(s.alive)FX.heal(s.x,s.z)}
+    }else if(item.icon==='shooter' && this.addTemp(2)){
+      label='SQUAD GROWS!'
     }else if(item.icon==='heal'){
       this.healAll()
       label='SQUAD HEALED'
@@ -796,9 +818,9 @@ const Game = {
         if (!zb.hitDone && zb.atkT >= SCRATCH_HIT) {
           zb.hitDone = true
           if(zb.variant===1){
-            for(const unit of this.squad)if(unit.alive && Math.hypot(unit.x-zb.x,unit.z-zb.z)<2.15)this.damageSoldier(unit,zb.dmg)
+            for(const unit of this.squad)if(unit.alive && Math.hypot(unit.x-zb.x,unit.z-zb.z)<2.15)this.damageSoldier(unit,zb.dmg*this.early())
             Sound.attack()
-          }else if (d < zb.r + 1.0) { this.damageSoldier(s, zb.dmg); Sound.attack() }
+          }else if (d < zb.r + 1.0) { this.damageSoldier(s, zb.dmg*this.early()); Sound.attack() }
         }
         if (zb.atkT >= SCRATCH_LEN) { zb.atkT -= SCRATCH_LEN; zb.hitDone = false; if (d > zb.r + 1.4) zb.state = 'walk' }
         continue
@@ -931,7 +953,7 @@ const Game = {
     if (run.combo % 30 === 0 && !run.raid) {
       // Coins every 30 kills; the banner only at milestones so event callouts stay readable.
       const b = Math.min(6,run.combo / 15); run.coins += b
-      if (run.combo === 30 || run.combo === 60 || run.combo % 150 === 0) { UI.banner(run.combo + ' KILL STREAK!', '#ffd23a', 1); Sound.combo(run.combo) }
+      if (run.combo === 30 || run.combo === 60 || run.combo % 150 === 0) { UI.banner(run.combo + ' KILL STREAK!', '#ffd23a', 1, true); Sound.combo(run.combo) }
     }
     if (!run.raid && zb.coin && (zb.type === 2 || Math.random() < 0.08)) UI.floatText('+' + zb.coin, zb.x, 2.4 * zb.scale, zb.z, '#ffd23a', 1, true)
     if (zb.type === 2) { FX.coins(zb.x, 1.5, zb.z, 6); Sound.coin() }
@@ -1016,6 +1038,7 @@ const Game = {
             Sound.explode(false)
           }
           if(chain.kills%20===0)UI.floatText(chain.kills+' BLAST KILLS',x,3,z,'#ffd986',1.15)
+          if(chain.kills===12){this.hitStop=Math.max(this.hitStop||0,.12);FX.shake=Math.max(FX.shake,.4)}
         }
       }
       const b=Ents.boss
@@ -1173,7 +1196,7 @@ const Game = {
         // A slow sweeping strike at the docks, a fast narrow claw in Neon Mile.
         const reach=[2.8,3.45,2.4,2.9,1.95][L.site]
         for(const s of this.squad)if(s.alive && Math.abs(s.x-b.x)<reach && s.z-b.z<5.5)
-          this.damageSoldier(s,Math.min(40,14+2*n))
+          this.damageSoldier(s,Math.min(40,14+2*n)*this.early())
       }
       if (b.actT >= SCRATCH_LEN) { b.actT = 0; b.hitDone = false }
     }

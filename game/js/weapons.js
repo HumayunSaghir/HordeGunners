@@ -27,13 +27,16 @@ const WEAPONS = [
   ['AR-20 Apex','ar20',.074,2.54,.016,94,2,1.05]
 ].map(([name,gun,rate,dmg,spread,speed,pierce,pitch],i)=>({
   name,gun,rate,dmg,spread,speed,pierce,pitch,n:1,shell:1,
-  snd:[1,2,5,8,11,13,15,18].includes(i)?'ak47':'m4',
+  // Five recorded families: light starters, assault rifles (two voices), rapid-fire and heavy marksman rifles.
+  snd:i<2?'smg':rate<.085?'lmg':dmg>=2.3?'dmr':[2,5,8].includes(i)?'ak47':'m4',
   // Four-round patterns average one interval so the listed sustained DPS is preserved.
   cycle:rate<.09?[.86,.94,1,1.2]:dmg>=1.6?[1.12,.92,1.04,.92]:spread<.031?[.8,1.2,.8,1.2]:[1,1,1,1],
   tone:Math.round(115+speed*.95-dmg*19+i%4*9),
   life:(30+i*.5)/speed,knock:.10+dmg*.055,recoil:.22+dmg*.17+rate*1.1,
-  color:pierce?0xffedaa:0xffc451,len:1.7+speed*.007
+  // Higher tiers fire thicker, longer, hotter tracers so every upgrade is visible.
+  th:.07+i*.0045+(pierce?.012:0),len:1.9+speed*.009+i*.025
 }))
+for (const w of WEAPONS) w.color = {smg:0xffe9a0,m4:0xffc451,ak47:0xffa13a,lmg:0xff8f3a,dmr:0xbdeeff}[w.snd]
 const LAST_WEAPON = WEAPONS.length - 1
 
 // Zombies sorted into z-buckets once per step, so each bullet only tests its neighbours.
@@ -208,7 +211,7 @@ const Bullets = {
     for (let k = 0; k < B.n; k++) {
       const i = B.list[k], w = B.w[i]
       const W = WEAPONS[w], sp = Math.hypot(B.vx[i], B.vz[i]) || 1, dx = B.vx[i] / sp, dz = B.vz[i] / sp
-      const len = Math.min(W.len, B.age[i] * sp + 0.05), th = W.pierce ? .073 : .06, o = m * 16
+      const len = Math.min(W.len, B.age[i] * sp + 0.05), th = W.th, o = m * 16
       e[o] = dz * th; e[o + 1] = 0; e[o + 2] = -dx * th; e[o + 3] = 0
       e[o + 4] = 0; e[o + 5] = th; e[o + 6] = 0; e[o + 7] = 0
       e[o + 8] = dx * len; e[o + 9] = 0; e[o + 10] = dz * len; e[o + 11] = 0

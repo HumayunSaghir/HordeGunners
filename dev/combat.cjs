@@ -46,7 +46,7 @@ async function test() {
       const clipped = await p.evaluate(() => {
         Game.toMenu()
         Game.resize()
-        return [...document.querySelectorAll('#menu button')].filter(el => {
+        return [...document.querySelectorAll('#menu button')].filter(el => !el.closest('[hidden]')).filter(el => {
           const r = el.getBoundingClientRect()
           return r.left<0 || r.right>innerWidth || r.top<0 || r.bottom>innerHeight || r.height<44
         }).map(el => el.id+JSON.stringify(el.getBoundingClientRect()))

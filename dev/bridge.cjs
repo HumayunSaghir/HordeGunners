@@ -53,7 +53,7 @@ async function test(){
         r.railLock=0
         for(let i=0;i<hits;i++)shoot()
       }
-      if(Game.run.wpn!==3 || Game.aliveCount()!==9)throw Error('Reward cycle incomplete')
+      if(Game.run.wpn!==3 || Game.aliveCount()!==10)throw Error('Reward cycle incomplete')
       Game.start(1)
       for(const n of [1,3,12,30]){
         Game.start(n)
