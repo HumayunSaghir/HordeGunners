@@ -12,7 +12,7 @@ Defend a suspension bridge against a zombie horde. Shoot the blue targets to ear
 **Full description:**
 Horde Gunners is a fast arcade squad shooter. Your soldiers hold a bridge above a ruined city and fire on their own. Slide them left and right while the horde shambles, runs and sprints toward you. Watch the edges of the screen for flanking runners. Charge Overdrive through time and kills, then trigger four seconds of rapid fire. Every level ends with a giant boss that hurls debris you have to dodge.
 
-Hold the blue lane on the left to earn damage boosts, reinforcements, Overdrive and healing. Shoot the numbered red containers on the right to unleash a blast or upgrade your weapons.
+Land 20 shots on the blue target to unlock the AK-47 from a pistol start. Keep shooting targets for reinforcements, fire rate upgrades and healing. Shoot the numbered red containers on the right to unleash a blast or upgrade your weapons.
 
 Try the daily raid with two riflemen and 45 seconds on the clock. Chain kills for a personal best and earn 75 coins for your first survival each day.
 
@@ -20,7 +20,7 @@ Earn coins and up to 3 stars every level, chain kill streaks for bonus coins, cl
 
 Features:
 - Endless levels, each ending in a boss fight
-- 8 weapons with real gun sounds, from pistol to flamethrower
+- 10 guns with recorded gunfire, from the pistol to the Heavy .50
 - Start with 8 gunners and grow to 13
 - Daily gift, missions, stars and kill streaks
 - Permanent upgrades in the hangar
@@ -70,4 +70,4 @@ To rebuild the folders, run in PowerShell inside the project folder:
 - Midgame ads play only between levels, never before the first level. While an ad plays, the game is paused and muted and input is blocked.
 - Rewarded ads are only in the Full build and pay out only when the ad finishes. Their buttons are hidden when ads are unavailable or an ad blocker is found, and they are marked 🎬.
 - Only the CrazyGames SDK is loaded from outside. Music loads after the menu appears.
-- The infected models and animations are licensed under CC BY 4.0 by vinish.dev. See game/CREDITS.txt for adaptations and other third-party licenses.
+- The infected models and animations are adapted from CC0 Mint models and Quaternius animations. See game/CREDITS.txt for adaptations and other third-party licenses.

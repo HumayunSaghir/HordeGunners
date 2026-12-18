@@ -8,7 +8,7 @@ const ECON = {
   recruit: [0, 50, 160, 380, 750, 1300],         // cost to grow the squad from size i to i+1
   dmgCost: lv => Math.round(35 * Math.pow(1.36, lv)),
   rateCost: lv => Math.round(45 * Math.pow(1.42, lv)),
-  weaponCost: [0, 120, 400, 900, 1700, 2800, 4200, 6500], // permanent starting weapon
+  weaponCost: [0, 120, 400, 900, 1700, 2800, 4200, 6500, 9000, 12500], // permanent starting weapon
   RATE_MAX: 15, DMG_MAX: 40,
   dmgMul: lv => 1 + 0.15 * lv,
   rateMul: lv => 1 + 0.1 * lv,
@@ -23,7 +23,7 @@ const REWARDS = {
   heal: { label: 'HEAL', color: '#46e06a' },
   grenade: { label: 'BOOM', color: '#ff6a2a' },
 }
-const BOSS_NAMES = ['Big Rot', 'Gutbuster', 'The Grinder', 'Slagjaw', 'Mother Mold', 'Ironhide', 'The Hollow King', 'Bonecrusher', 'Old Stitches', 'Rotfather']
+const BOSS_NAMES = ['The Mourner', 'The Drifter', 'Patient Zero', 'The Widow', 'The Hollow Man', 'The Warden']
 const DAILY = [50, 80, 120, 160, 220, 300, 500]
 // Milestones: [save tier field, stat, goals, reward per tier, label]
 const MILESTONES = [
@@ -105,11 +105,11 @@ const Game = {
     }))
     const c = Ents.makeCrate(2, -15, 'weapon', 5), b = Ents.makeCrate(-2, -15, 'grenade', 5)
     for (const k of Object.keys(REWARDS)) Ents.crateIcon(k)
-    for(const w of [2,3,6,7])Icons.gun(WEAPONS[w].gun,216,90)
+    for(const w of [2,3,4,5,6,7,8,9])Icons.gun(WEAPONS[w].gun,216,90)
     const g = Ents.makeGate(-25, { kind: 'mul', v: 2, label: '×2' }, { kind: 'add', v: 1, label: '+1' })
     Ents.makeBoss(-30, 10, 'x', 0)
     const s = [Ents.makeSoldier(0, false)]
-    Bullets.spawn(0, 1, -5, 0, -40, 1, 1, 0, 0, 0); Bullets.spawn(0, 1, -5, 0, -20, 1, 1, 0, FLAME, 0)
+    Bullets.spawn(0, 1, -5, 0, -40, 1, 1, 0, 0, 0)
     FX.explosion(0, 1, -10, 1); FX.marker(0, -5, 1); FX.blood(0, 1, -6, 3)
     Ents.renderZombies(); Ents.renderBoss(); Bullets.render(); FX.render(400)
     for (let w = 0; w < WEAPONS.length; w++) Ents.renderSquad(s, w, 0)
@@ -256,7 +256,7 @@ const Game = {
     this.state = 'menu'
     Portal.gameplay(false)
     Ents.clearAll(); Bullets.clear(); FX.reset(); World.clearDecals()
-    Sound.flame(0); Sound.setMusic('menu')
+    Sound.setMusic('menu')
     this.rebuildSquad(Save.d.squad, 0, 'idle')
     this.squadX = 0; this.menuT = 0
     for (let i = 0; i < 5; i++) { const z = Ents.spawnZombie(0, U.rand(-5, 5), U.rand(-44, -22), 1); if (z) z.speed = U.rand(0.7, 1.0) }
@@ -325,7 +325,6 @@ const Game = {
     this.state='results'
     this.levelEnded()
     Portal.gameplay(false)
-    Sound.flame(0)
     if(won){ Sound.win(); Portal.happy() } else Sound.lose()
     Sound.setMusic('menu')
     Bullets.clear()
@@ -371,7 +370,6 @@ const Game = {
   pause() {
     if (this.state !== 'play') return
     this.state = 'paused'
-    Sound.flame(0)
     Portal.gameplay(false)
     UI.showPause()
   },
@@ -500,9 +498,9 @@ const Game = {
   nextSupply(){
     const run=this.run, gun=run.wpn
     // Keep permanent upgrades. A full squad or a maxed weapon gets a useful alternative.
-    const weapons=[2,3,6,7], next=weapons.find(i=>i>gun)
+    const weapons=[2,3,4,5,6,7,8,9], next=weapons.find(i=>i>gun)
     const supplies=[
-      next ? {name:WEAPONS[next].name, gun:next, hits:[0,0,20,35,0,0,55,70][next]} : {name:'Power +15%',icon:'damage',hits:48},
+      next ? {name:WEAPONS[next].name, gun:next, hits:[0,0,20,35,42,48,55,62,70,80][next]} : {name:'Power +15%',icon:'damage',hits:48},
       this.aliveCount()<MAX_SQUAD ? {name:'+1 Gunner',icon:'shooter',hits:30} : {name:'Heal',icon:'heal',hits:30},
       {name:'Rate +10%',icon:'rate',hits:40},
       {name:'Medkit',icon:'heal',hits:24}
@@ -620,11 +618,10 @@ const Game = {
       while (s.fireT <= 0) { Bullets.fire(s, run.wpn, run.dmgMul); s.fireT += interval; fired++ }
     }
     if (fired) {
-      Sound.shot(W.snd, fired, this.squadX)
-      if (!W.flame) World.muzzle(this.squadX, W.recoil, run.boost)
+      Sound.shot(W.snd, fired, this.squadX, W.pitch)
+      World.muzzle(this.squadX, W.recoil, run.boost)
       if (W.recoil >= 1) FX.shake = Math.max(FX.shake, .11*W.recoil)
     }
-    Sound.flame(W.flame && this.aliveCount() ? 1 : 0)
 
     this.updateZombies(h)
     if (this.state !== "play") return
@@ -679,7 +676,6 @@ const Game = {
         zb.z+=h*3.78*zb.entry*2
       }
       zb.flash = Math.max(0, zb.flash - h)
-      if (zb.burn > 0) { zb.burn -= h; if (Math.random() < h * 10) FX.fire(zb.x, 1.2 * zb.scale, zb.z, 0.8) }
       if (zb.state === 'attack') {
         const s = zb.target
         if (!s || !s.alive) { zb.state = 'walk'; zb.target = null; continue }
@@ -739,12 +735,11 @@ const Game = {
 
   hitZombie(zb, dmg, knock, w) {
     if (!zb.alive) return
-    zb.hp -= dmg; zb.flash = w === FLAME ? Math.max(zb.flash, 0.02) : 0.11
+    zb.hp -= dmg; zb.flash = 0.11
     if (zb.state !== 'attack') zb.z -= knock * (zb.type === 2 ? 0.25 : 1)
-    if (w === FLAME) zb.burn = 0.8
     zb.acc += dmg
     if (this.clock - zb.numT > 0.3 || zb.hp <= 0) { UI.dmgNum(zb.acc, zb.x, 2.0 * zb.scale, zb.z); zb.acc = 0; zb.numT = this.clock }
-    if (w !== FLAME && Math.random() < 0.6) FX.blood(zb.x, 1.25 * zb.scale, zb.z + 0.3, 2)
+    if (Math.random() < 0.6) FX.blood(zb.x, 1.25 * zb.scale, zb.z + 0.3, 2)
     Sound.hit()
     if (zb.hp <= 0) this.killZombie(zb)
   },
@@ -796,7 +791,7 @@ const Game = {
     Sound.pickup()
     let text = ''
     if (rw === 'weapon') {
-      if (run.wpn < FLAME) { if(!run.raid && !run.wpn) run.rateMul *= 1.14/2.4; run.wpn++; text = WEAPONS[run.wpn].name.toUpperCase() + '!'; Sound.rack(); for (const s of this.squad) s.fireT = 0.25 }
+      if (run.wpn < LAST_WEAPON) { if(!run.raid && !run.wpn) run.rateMul *= 1.14/2.4; run.wpn++; text = WEAPONS[run.wpn].name.toUpperCase() + '!'; Sound.rack(); for (const s of this.squad) s.fireT = 0.25 }
       else { run.dmgMul *= 1.25; text = 'DAMAGE +25%' }
       // A red weapon crate can overtake the displayed weapon. Keep accumulated hits.
       if(run.supply?.gun<=run.wpn)this.nextSupply()
@@ -918,7 +913,7 @@ const Game = {
           if (!(Save.d.tut & 8)) { Save.d.tut |= 8; UI.hint('Move to dodge the rocks!', false, 3) }
         }
       }
-      if (b.actT >= BRIDGE_CAST.models.bloated.clips.Attack.dur) { b.state = 'walk'; b.throwT = L.throwGap * (b.enraged ? .62 : 1) * U.rand(0.85, 1.15) }
+      if (b.actT >= Chars.clipLen('throw')) { b.state = 'walk'; b.throwT = L.throwGap * (b.enraged ? .62 : 1) * U.rand(0.85, 1.15) }
     } else if (b.state === 'smash') {
       // At the line: heavy claw swipes.
       b.actT += h * 1.15
@@ -947,8 +942,7 @@ const Game = {
     b.hp -= dmg; b.flash = 0.08
     b.acc = (b.acc || 0) + dmg
     if (this.clock - (b.numT || 0) > 0.25) { UI.dmgNum(b.acc, b.x + U.rand(-1.5, 1.5), 6 + U.rand(0, 1.2), b.z, true); b.acc = 0; b.numT = this.clock }
-    if (w !== FLAME && Math.random() < 0.5) FX.blood(x, U.rand(2.5, 4.5), b.z + 1.4, 2)
-    if (w === FLAME && Math.random() < 0.2) FX.fire(x, U.rand(2, 5), b.z + 1.4, 1.2)
+    if (Math.random() < 0.5) FX.blood(x, U.rand(2.5, 4.5), b.z + 1.4, 2)
     Sound.hit()
     if (b.hp <= 0) {
       b.hp = 0; b.dying = 0.001
@@ -1015,7 +1009,7 @@ const Game = {
     if (this.state !== 'play') return
     const run = this.run, n = run.n
     run.won = true
-    Sound.flame(0); Sound.win()
+    Sound.win()
     Bullets.clear()
     run.stars = this.starsFor(run)
     const bonus = ECON.clearBonus(n) + ECON.bossBonus(n) + (run.stars - 1) * Math.round(ECON.clearBonus(n) * 0.5)
@@ -1038,7 +1032,7 @@ const Game = {
     if (this.run.raid) { this.finishRaid(false); return }
     this.state = 'dead'
     this.slow = 1
-    Sound.flame(0); Sound.lose()
+    Sound.lose()
     Portal.gameplay(false)
     setTimeout(() => {
       if (this.state !== 'dead') return
@@ -1134,7 +1128,7 @@ const Game = {
     if (kind === 'recruit') { if (d.squad >= 6) return false; cost = ECON.recruit[d.squad] }
     else if (kind === 'dmg') { if (d.dmgLv >= ECON.DMG_MAX) return false; cost = ECON.dmgCost(d.dmgLv) }
     else if (kind === 'rate') { if (d.rateLv >= ECON.RATE_MAX) return false; cost = ECON.rateCost(d.rateLv) }
-    else if (kind === 'weapon') { if (d.weaponLv >= FLAME) return false; cost = ECON.weaponCost[d.weaponLv + 1] }
+    else if (kind === 'weapon') { if (d.weaponLv >= LAST_WEAPON) return false; cost = ECON.weaponCost[d.weaponLv + 1] }
     if (d.coins < cost) return false
     d.coins -= cost
     if (kind === 'recruit') d.squad++
@@ -1149,7 +1143,7 @@ const Game = {
   canAffordAny() {
     const d = Save.d
     return (d.squad < 6 && d.coins >= ECON.recruit[d.squad]) || (d.dmgLv < ECON.DMG_MAX && d.coins >= ECON.dmgCost(d.dmgLv)) ||
-      (d.rateLv < ECON.RATE_MAX && d.coins >= ECON.rateCost(d.rateLv)) || (d.weaponLv < FLAME && d.coins >= ECON.weaponCost[d.weaponLv + 1])
+      (d.rateLv < ECON.RATE_MAX && d.coins >= ECON.rateCost(d.rateLv)) || (d.weaponLv < LAST_WEAPON && d.coins >= ECON.weaponCost[d.weaponLv + 1])
   },
   setQuality(q) {
     Save.d.quality = q; Save.write()

@@ -1,10 +1,10 @@
 // Weapons and bullets. Bullets live in flat typed arrays (no per-frame allocation), are drawn as one
-// instanced tracer mesh (the flamethrower's are drawn as fire particles), and are tested against
+// instanced tracer mesh, and are tested against
 // zombies through a grid of z-buckets. Crossing a gate multiplies them.
 'use strict'
 
 // gun = model key (assets-guns.js), snd = recording key (assets-sfx.js). Real-world models, generic names.
-// life = effective range / bullet speed: pistol 30 m, SMG 28, AK 34, M4 35, shotgun 17, sniper 50, MG 36, flame 19.
+// life = effective range / bullet speed: pistol 30 m, SMG 28, AK 34, M4 35, shotgun 17, sniper 50, MG 36, bullpup 39, auto 24, heavy 60.
 const WEAPONS = [
   { name: 'Pistol', gun: 'pistol', snd: 'pistol', rate: 0.40, dmg: 1.0, n: 1, spread: 0.02, speed: 48, life: 0.625, pierce: 0, knock: 0.22, color: 0xffbf32, len: 2.15, recoil: 0.5, shell: 1 },
   { name: 'SMG', gun: 'smg', snd: 'smg', rate: 0.12, dmg: 0.55, n: 1, spread: 0.07, speed: 50, life: 0.560, pierce: 0, knock: 0.12, color: 0xffd060, len: 1.3, recoil: 0.35, shell: 1 },
@@ -13,9 +13,11 @@ const WEAPONS = [
   { name: 'Pump Shotgun', gun: 'shotgun', snd: 'shotgun', rate: 0.62, dmg: 1.05, n: 6, spread: 0.36, speed: 44, life: 0.386, pierce: 0, knock: 0.6, color: 0xffb070, len: 1.0, recoil: 1.2, shell: 2 },
   { name: 'Sniper Rifle', gun: 'sniper', snd: 'sniper', rate: 0.7, dmg: 7, n: 1, spread: 0.004, speed: 110, life: 0.455, pierce: 4, knock: 0.7, color: 0x9ff6ff, len: 4.5, recoil: 1.4, shell: 1 },
   { name: 'Machine Gun', gun: 'lmg', snd: 'lmg', rate: 0.07, dmg: 0.95, n: 1, spread: 0.06, speed: 62, life: 0.581, pierce: 0, knock: 0.25, color: 0xffd070, len: 2.0, recoil: 0.4, shell: 1 },
-  { name: 'Flamethrower', gun: 'flame', snd: 'flame', rate: 0.075, dmg: 0.62, n: 1, spread: 0.12, speed: 24, life: 0.78, pierce: 99, knock: 0.04, color: 0xff8a2a, len: 0, flame: true, recoil: 0.05 },
+  { name: 'Bullpup', gun: 'bullpup', snd: 'm4', pitch: 1.15, rate: .092, dmg: 1.48, n: 1, spread: .017, speed: 80, life: .49, pierce: 1, knock: .26, color: 0xffec94, len: 2.6, recoil: .48, shell: 1 },
+  { name: 'Auto-12', gun: 'auto12', snd: 'shotgun', pitch: 1.18, rate: .32, dmg: 1.18, n: 6, spread: .26, speed: 60, life: .4, pierce: 1, knock: .45, color: 0xffac65, len: 1.4, recoil: .94, shell: 2 },
+  { name: 'Heavy .50', gun: 'heavy', snd: 'sniper', pitch: .76, rate: .42, dmg: 12.5, n: 1, spread: .006, speed: 125, life: .48, pierce: 5, knock: .87, color: 0xb8faff, len: 5.1, recoil: 1.45, shell: 1 },
 ]
-const FLAME = WEAPONS.length - 1
+const LAST_WEAPON = WEAPONS.length - 1
 
 // Zombies sorted into z-buckets once per step, so each bullet only tests its neighbours.
 const Grid = {
@@ -86,11 +88,10 @@ const Bullets = {
       aim=Math.atan2(-5.84-mx,mz+4.77)
     for (let k = 0; k < W.n; k++) {
       const a = (Game.squadX>2.65 && Ents.crates.length ? 0 : aim) + (W.n > 1 ? (k / (W.n - 1) - 0.5) * W.spread + U.rand(-0.02, 0.02) : U.rand(-W.spread, W.spread))
-      const sp = W.speed * (W.flame ? U.rand(0.9, 1.1) : 1)
-      this.spawn(mx, my, mz, Math.sin(a) * sp, -Math.cos(a) * sp, W.life * (W.flame ? U.rand(0.85, 1.1) : 1), W.dmg * dmgMul, W.pierce + (Game.run.raid || !Game.run.boost ? 0 : 1), wi, 0)
+      const sp = W.speed
+      this.spawn(mx, my, mz, Math.sin(a) * sp, -Math.cos(a) * sp, W.life, W.dmg * dmgMul, W.pierce + (Game.run.raid || !Game.run.boost ? 0 : 1), wi, 0)
     }
-    if (W.flame) FX.flameMuzzle(mx, my, mz)
-    else { FX.muzzle(mx, my, mz, wi); if (W.shell) FX.shell(s.x - 0.25, my - 0.15, s.z - 0.4, W.shell) }
+    FX.muzzle(mx, my, mz, wi); if (W.shell) FX.shell(s.x - 0.25, my - 0.15, s.z - 0.4, W.shell)
     s.recoil = W.recoil; s.shootT = 0
   },
 
@@ -127,7 +128,7 @@ const Bullets = {
       let dead = false
       for (const c of Ents.crates) {
         if (!c.alive || segHit(x0, z0, x1, z1, c.x, c.z, c.r) < 0) continue
-        G.hitCrate(c, B.w[i] === FLAME ? 0.5 : B.w[i] === 5 ? 3 : 1, x1, z1)
+        G.hitCrate(c, B.w[i] === 9 ? 5 : B.w[i] === 5 ? 3 : 1, x1, z1)
         dead = true; break
       }
       if (dead) { B.kill(k); continue }
@@ -183,7 +184,6 @@ const Bullets = {
     let m = 0
     for (let k = 0; k < B.n; k++) {
       const i = B.list[k], w = B.w[i]
-      if (w === FLAME) { FX.flameBullet(B.x[i], B.y[i], B.z[i], B.age[i] / B.life[i], B.vx[i], B.vz[i]); continue }
       const W = WEAPONS[w], sp = Math.hypot(B.vx[i], B.vz[i]) || 1, dx = B.vx[i] / sp, dz = B.vz[i] / sp
       const len = Math.min(W.len, B.age[i] * sp + 0.05), th = w === 5 ? 0.085 : 0.065, o = m * 16
       e[o] = dz * th; e[o + 1] = 0; e[o + 2] = -dx * th; e[o + 3] = 0

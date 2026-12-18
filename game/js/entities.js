@@ -33,11 +33,10 @@ const Ents = {
     this.dmat = Chars.depthMaterial()
     Infected.init(scene)
     this.sc = new Crowd(scene, 'soldier', 24, this.mat, this.dmat)
-    this.bc = Infected.groups.bloatednear
     for (let i = 0; i < this.zMax; i++) this.zombies.push({ alive: false, dying: 0, id: i, look: { c0: [0, 0, 0], c1: [0, 0, 0], c2: [0, 0, 0, 8], c3: [0, 0, 0], blood: 0, glow: 1, seed: 0 } })
     // Guns: one instanced mesh per model (the whole squad carries the same gun).
     const gunMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.55 })
-    this.gunGeo = Object.assign({}, Chars.guns, { flame: this.flameGunGeo() })
+    this.gunGeo = Chars.guns
     this.gunMesh = {}
     for (const k in this.gunGeo) {
       const im = new T.InstancedMesh(this.gunGeo[k], gunMat, 13)
@@ -83,7 +82,7 @@ const Ents = {
     zb.entry = 0; zb.inSwing = false; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
     zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx
-    zb.acc = 0; zb.numT = 0; zb.steer = t.steer; zb.burn = 0
+    zb.acc = 0; zb.numT = 0; zb.steer = t.steer
     zb.state = 'walk'; zb.animT = Math.random() * 3; zb.atkT = 0; zb.target = null; zb.hitDone = false; zb.y = 0; zb.groanT = U.rand(1, 6)
     // Model and look.
     zb.model = type === 2 ? 3 : type === 1 || type === 3 ? 1 : Math.random()<.5 ? 0 : 2
@@ -122,7 +121,6 @@ const Ents = {
       zb.dying += h
       zb.animT += h * (1.06 + .12*(zb.id%4))
       zb.z -= h * Math.max(0,1-zb.dying*3) * (zb.type === 2 ? .7 : 2.1)
-      zb.burn = Math.max(0, zb.burn - h * 0.5)
       if (zb.dying > 2.1) zb.y -= h * 0.9
       if (zb.dying > 3.0) { zb.dying = 0; this.dying[i] = this.dying[this.dying.length - 1]; this.dying.pop() }
     }
@@ -194,20 +192,6 @@ const Ents = {
     this.rings.count = ri; if (ri) { this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true }
   },
   // Flamethrower: nozzle tube, igniter, grips and a fuel bottle (real-world metres, barrel along -z).
-  flameGunGeo() {
-    const P = Geo.P, B = Geo.box, C = Geo.cyl, R = Math.PI / 2
-    const g = Geo.merge([
-      P(C(0.035, 0.045, 0.7, 10), 0x3a3a40, 0, 0.02, -0.3, R), P(C(0.055, 0.045, 0.1, 10), 0x6a6a70, 0, 0.02, -0.68, R),
-      P(C(0.06, 0.06, 0.06, 10), 0xd05a1a, 0, 0.02, -0.62, R), P(B(0.04, 0.12, 0.05), 0x2a2a2a, 0, -0.06, 0),
-      P(B(0.04, 0.1, 0.05), 0x2a2a2a, 0, -0.05, -0.32), P(C(0.05, 0.05, 0.3, 10), 0xc8401a, 0.07, -0.03, -0.12, R),
-      P(B(0.06, 0.06, 0.25), 0x1a1a1a, 0, 0.06, 0.12),
-    ])
-    const idx = []; for (let i = 0; i < g.attributes.position.count; i++) idx.push(i)
-    g.setIndex(idx)
-    g.userData = { muzzle: [0, 0.02, -0.74] }
-    return g
-  },
-
   // ---------- crates: wooden crates (and explosive barrels) rolling toward the squad ----------
   makeCrateGeo() {
     const P = Geo.P, B = Geo.box, wood = 0xa06a3a, dark = 0x5e3c20, band = 0x3a3a40
@@ -317,6 +301,7 @@ const Ents = {
   // ---------- boss: a giant zombie ----------
   makeBoss(z, hp, name, n) {
     const look = { c0: rgb([0x3a2626, 0x2a3a2a, 0x3a3046][n % 3]), c1: rgb(0x2a2228), c2: [...rgb([0x8a7a90, 0x7a8a6a, 0x9a8070][n % 3]), 8 + 16], c3: rgb(0x1a1414), blood: 0.8, glow: 3, seed: n * 1.7 }
+    this.bc=Infected.groups[['wardennear','revenantnear','walkernear'][n%3]]
     this.boss = { x: 0, z, y: 0, hp, max: hp, alive: true, name, scale: 3.7, sx: 1.08, r: 2.0, look, state: 'walk', animT: 0, actT: 0, throwT: 3, flash: 0, dying: 0, contactT: 0, released: false, yaw: 0 }
     return this.boss
   },
@@ -325,9 +310,9 @@ const Ents = {
     const b = this.boss
     if (b) {
       const fr = this.fr
-      const clip=b.dying?'Death':b.state==='walk'?'Walk':'Attack'
+      const clip=b.dying?'death':b.state==='walk'?'zwalk':b.state==='throw'?'throw':'zscratch'
       const time=b.dying || (b.state==='walk'?b.animT:b.actT)
-      Infected.frame('bloated',clip,time,fr)
+      Chars.sample(clip,time,fr)
       // Crossfade the last visible pose into each action and finish before rock release.
       if(b.clip!==clip || time<b.previousTime){
         b.fromFrame=b.lastFrame
@@ -350,16 +335,10 @@ const Ents = {
   // World position of the boss's right hand (for the thrown debris).
   bossHand(out) {
     const b = this.boss, fr = this.fr
-    Infected.frame('bloated','Attack',b.actT,fr)
-    // Same right hand and interpolation as the visible imported skeleton.
-    const a=Infected.boneData, stride=BRIDGE_CAST.nb*12
-    const offset=fr[0]*stride+35*12, next=fr[1]*stride+35*12
-    const point = i => {
-      const sample = k => -.79*a[k+i] + 1.39*a[k+i+1] + .045*a[k+i+2] + a[k+i+3]
-      return U.lerp(sample(offset),sample(next),fr[2])*b.scale
-    }
-    const x=point(0)*b.sx,z=point(8),c=Math.cos(b.yaw),s=Math.sin(b.yaw)
-    return out.set(b.x+c*x+s*z,point(4),b.z-s*x+c*z)
+    Chars.sample('throw',b.actT,fr)
+    Chars.boneMatrix('hand_r',fr[0],fr[1],fr[2],this._m)
+    const e=this._m.elements,x=e[12]*b.scale*b.sx,z=e[14]*b.scale,c=Math.cos(b.yaw),s=Math.sin(b.yaw)
+    return out.set(b.x+c*x+s*z,b.y+e[13]*b.scale,b.z-s*x+c*z)
   },
 
   // ---------- thrown debris ----------

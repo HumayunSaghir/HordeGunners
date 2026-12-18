@@ -6,7 +6,7 @@
 const Sound = {
   ctx: null, master: null, sfxBus: null, musicBus: null, noise: null, comp: null,
   platformMute: false, adPaused: false, last: Object.create(null),
-  flameGain: null, musicMode: 'menu', musicOn: false, shots: {}, voices: Object.create(null),
+  musicMode: 'menu', musicOn: false, shots: {}, voices: Object.create(null),
   tracks: {}, cur: null, curKey: '',
 
   get muted() { return this.platformMute || !Save.d.sound },
@@ -36,20 +36,26 @@ const Sound = {
     const n = c.sampleRate, buf = c.createBuffer(1, n, n), d = buf.getChannelData(0)
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
     this.noise = buf
-    // Filtered rain bed, routed through the same volume and portal mute as gunfire.
-    const rain = c.createBufferSource(), wind = c.createBiquadFilter(), level = c.createGain()
-    rain.buffer = buf; rain.loop = true
-    wind.type = 'lowpass'; wind.frequency.value = 1400
-    level.gain.value = .024
-    rain.connect(wind); wind.connect(level); level.connect(this.sfxBus); rain.start()
-    // Continuous flamethrower roar with crackle, faded in while the squad uses the flamethrower.
-    const src = c.createBufferSource(); src.buffer = buf; src.loop = true
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.5
-    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 0.7
-    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 7; lg.gain.value = 160
-    lfo.connect(lg); lg.connect(bp.frequency); lfo.start()
-    this.flameGain = c.createGain(); this.flameGain.gain.value = 0
-    src.connect(lp); lp.connect(bp); bp.connect(this.flameGain); this.flameGain.connect(this.sfxBus); src.start()
+    // Stereo bridge ambience. Wind excites the cables at two slightly detuned pitches.
+    // Each channel has an independent gust period and shares the game's audio controls.
+    this.bridgeBed=c.createGain()
+    this.bridgeBed.connect(this.sfxBus)
+    for(const side of [-1,1]){
+      const src=c.createBufferSource(),wind=c.createBiquadFilter(),gust=c.createOscillator()
+      const depth=c.createGain(),level=c.createGain(),resonance=c.createBiquadFilter()
+      src.buffer=buf;src.loop=true
+      wind.type='lowpass';wind.frequency.value=495;wind.Q.value=.8
+      gust.frequency.value=side===1?.093:.061
+      depth.gain.value=315;gust.connect(depth);depth.connect(wind.frequency)
+      resonance.type='bandpass';resonance.frequency.value=side===1?148:146;resonance.Q.value=29
+      level.gain.value=.092
+      src.connect(wind);wind.connect(level)
+      src.connect(resonance);resonance.connect(level)
+      const pan=c.createStereoPanner?c.createStereoPanner():c.createGain()
+      if(pan.pan)pan.pan.value=side*.8
+      level.connect(pan);pan.connect(this.bridgeBed)
+      gust.start();src.start(0,side===1?.42:0)
+    }
     this.apply()
     this.loadShots()
     this.loadMusic()
@@ -160,8 +166,7 @@ const Sound = {
 
   // ---- gunshots: the recorded sound of each gun ----
   // key = weapon sound key, n = gunners firing in this step, x = squad position for panning.
-  shot(key, n, x) {
-    if (key === 'flame') return
+  shot(key, n, x, pitch=1) {
     const list = this.shots[key]
     const gap = { pistol: 0.05, smg: 0.045, ak47: 0.05, m4: 0.05, shotgun: 0.09, sniper: 0.12, lmg: 0.045 }[key] || 0.05
     if (!this.ok('shot' + key, gap)) return
@@ -170,7 +175,7 @@ const Sound = {
     const active = this.voices[key] || 0
     if (list && list.length && active < 7) {
       const e = list[Math.floor(Math.random() * list.length)]
-      const rate = (key === 'lmg' ? 0.93 : 1) * U.rand(0.95, 1.05)
+      const rate = pitch * (key === 'lmg' ? 0.93 : 1) * U.rand(0.95, 1.05)
       const src = this.sample(e, t, v * 0.61, rate, x ? U.clamp(x / 9, -0.5, 0.5) : 0, key === 'sniper' || key === 'shotgun' ? 0.5 : 0.3)
       this.voices[key] = active + 1
       src.onended = () => { this.voices[key]-- }
@@ -185,11 +190,6 @@ const Sound = {
       // Fallback while the recordings decode.
       this.noiseHit(t, 0.09, 'bandpass', 2300, 1.1, 0.3 * v); this.tone(t, 'square', 300, 90, 0.06, 0.06 * v)
     }
-  },
-  flame(level) {
-    if (!this.flameGain) return
-    this.flameGain.gain.setTargetAtTime(level * 0.42, this.ctx.currentTime, 0.06)
-    if (level && Math.random() < 0.3 && this.ok('crackle', 0.04)) this.noiseHit(this.ctx.currentTime, 0.02, 'highpass', 5000, 1, 0.05)
   },
   // Bullet hitting flesh: a short wet thump.
   hit() {
@@ -298,6 +298,8 @@ const Sound = {
   whoosh() { if (this.ok('whoosh', 0.2)) this.noiseHit(this.ctx.currentTime, 0.6, 'bandpass', 250, 2, 0.28, 1500) },
   roar() {
     if (!this.ok('roar', 1)) return
+    // A distant warning horn under the boss entrance.
+    for(const f of [73.42,110.4,147.7])this.tone(this.ctx.currentTime,'triangle',f,f*.968,3.6,.14,this.verbSend,.42)
     const c = this.ctx, t = c.currentTime, o = c.createOscillator(), o2 = c.createOscillator(), ws = c.createWaveShaper(), f = c.createBiquadFilter(), g = c.createGain()
     const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 4) }
     ws.curve = curve
@@ -332,6 +334,7 @@ const Sound = {
   // ---- music ----
   setMusic(mode) {
     this.musicMode = mode
+    if(this.bridgeBed)this.bridgeBed.gain.setTargetAtTime(mode==='boss'?.42:mode==='menu'?.68:1,this.ctx.currentTime,.4)
     if (this.musicOn) this.playMusic()
   },
   playMusic() {

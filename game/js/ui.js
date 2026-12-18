@@ -239,9 +239,9 @@ const UI = {
     set('#buyDmg', ECON.dmgCost(d.dmgLv), d.dmgLv >= ECON.DMG_MAX)
     U.$('#uRateInfo').textContent = 'Level ' + d.rateLv + ' · +' + Math.round(d.rateLv * 10) + '% fire rate'
     set('#buyRate', ECON.rateCost(d.rateLv), d.rateLv >= ECON.RATE_MAX)
-    U.$('#uWpnInfo').textContent = WEAPONS[d.weaponLv].name + (d.weaponLv < FLAME ? ' → ' + WEAPONS[d.weaponLv + 1].name : '')
-    set('#buyWpn', d.weaponLv < FLAME ? ECON.weaponCost[d.weaponLv + 1] : 0, d.weaponLv >= FLAME)
-    const wc = U.$('#wpnIcon'), nx = WEAPONS[Math.min(FLAME, d.weaponLv + 1)]
+    U.$('#uWpnInfo').textContent = WEAPONS[d.weaponLv].name + (d.weaponLv < LAST_WEAPON ? ' → ' + WEAPONS[d.weaponLv + 1].name : '')
+    set('#buyWpn', d.weaponLv < LAST_WEAPON ? ECON.weaponCost[d.weaponLv + 1] : 0, d.weaponLv >= LAST_WEAPON)
+    const wc = U.$('#wpnIcon'), nx = WEAPONS[Math.min(LAST_WEAPON, d.weaponLv + 1)]
     if (wc) { const g = wc.getContext('2d'); g.clearRect(0, 0, wc.width, wc.height); g.drawImage(Icons.gun(nx.gun, wc.width, wc.height), 0, 0) }
     const ad = U.$('#adRecruit')
     ad.hidden = !Portal.rewardedAvailable || !!Game.bonusRecruit || Save.d.squad + 7 >= MAX_SQUAD

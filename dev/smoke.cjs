@@ -47,7 +47,7 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
     for (let i = 0; i < 100 && !(Object.keys(Sound.shots).length === 7 && Object.values(Sound.shots).every(l => l.length) && ['menu', 'battle', 'boss'].every(k => Sound.tracks[k] && Sound.tracks[k].buf)); i++) await new Promise(r => setTimeout(r, 100))
     for (const w of WEAPONS) { Sound.last = {}; Sound.shot(w.snd, 3, 1) }
     for (const n of names) { Sound.last = {}; Sound[n]() }
-    Sound.last = {}; Sound.explode(true); Sound.flame(1); Sound.flame(0); Sound.star(0); Sound.combo(10)
+    Sound.last = {}; Sound.explode(true); Sound.rail(.8); Sound.star(0); Sound.combo(10)
     const keys = []
     for (const m of ['menu', 'boss', 'play']) { Sound.setMusic(m); keys.push(Sound.curKey) }
     return Sound.ctx.state + ' guns=' + Object.values(Sound.shots).map(l => l.length).join('') + ' music=' + keys.join(',')

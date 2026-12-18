@@ -10,6 +10,9 @@ import * as BGU from 'three/addons/utils/BufferGeometryUtils.js'
 
 // file, real length (m), grip position as a fraction of length from the rear, grip height fraction from the bottom, muzzle height fraction
 const GUNS = [
+  { key: 'bullpup', file: 'Bullpup_2', len: .81, gx: .54, gy: .62, my: .74 },
+  { key: 'auto12', file: 'Shotgun_4', len: 1.09, gx: .32, gy: .61, my: .77 },
+  { key: 'heavy', file: 'SniperRifle_6', len: 1.36, gx: .35, gy: .64, my: .72, extra: 'Bipod' },
   { key: 'pistol', file: 'Pistol_1', len: 0.24, gx: 0.2, gy: 0.62, my: 0.83 },
   { key: 'smg', file: 'SubmachineGun_2', len: 0.62, gx: 0.43, gy: 0.68, my: 0.8 },
   { key: 'ak47', file: 'AssaultRifle_2', len: 0.88, gx: 0.36, gy: 0.68, my: 0.84 },

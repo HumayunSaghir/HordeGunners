@@ -1,13 +1,10 @@
 'use strict'
-// Instanced Vinish rigs. One animation texture covers all three skeletons.
+// Instanced Mint meshes rigged to Quaternius. One animation texture covers all three skeletons.
 // Deformed in the vertex shader so a full column costs only a few draws.
 const Infected = {
   init(scene) {
     const data = BRIDGE_CAST
     this.groups = {}
-    const anim = new T.DataTexture(new Uint16Array(b64buf(data.anim)),data.nb*3,data.total,T.RGBAFormat,T.HalfFloatType)
-    anim.needsUpdate = true
-    this.boneData=Float32Array.from(anim.image.data,T.DataUtils.fromHalfFloat)
     const loader = new T.TextureLoader()
     for(const [name,model] of Object.entries(data.models)){
       const map=loader.load(model.map)
@@ -19,14 +16,14 @@ const Infected = {
         const base={map,vertexColors:true,side:T.DoubleSide}
         const mat=lod==='near'?new T.MeshStandardMaterial({...base,normalMap,normalScale:new T.Vector2(.84,.84),roughness:.69}):new T.MeshLambertMaterial(base)
         mat.onBeforeCompile=sh=>{
-          sh.uniforms.uBones={value:anim}
+          sh.uniforms.uBones=Chars.uBones
           sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
             ${SKIN_VERT}
             attribute vec4 iC3; attribute vec4 iFx; varying float vFlash;`)
             .replace('#include <beginnormal_vertex>',`
               mat4 sk=skinAt(int(iAnim.x))*(1.-iAnim.z)+skinAt(int(iAnim.y))*iAnim.z;
               vec3 objectNormal=normalize(mat3(sk)*normal);
-              vFlash=iC3.a*.39;
+              vFlash=iC3.a*.18;
             `).replace('#include <begin_vertex>',`
               vec3 transformed=(sk*vec4(position,1.)).xyz;
               transformed.z-=vFlash*.37*smoothstep(.8,1.65,position.y);
@@ -41,8 +38,9 @@ const Infected = {
         const g=new T.BufferGeometry(), src=model[lod], id=name+lod
         for(const [key,attr,type,n,norm] of [
           ['pos','position',Float32Array,3],['uv','uv',Float32Array,2],['si','aBone',Uint8Array,4],
-          ['sw','aW',Uint8Array,4,true],['nrm','normal',Int8Array,3,true],['col','color',Uint8Array,3,true]
+          ['sw','aW',Uint8Array,4,true],['nrm','normal',Int8Array,3,true],
         ])g.setAttribute(attr,new T.BufferAttribute(new type(b64buf(src[key])),n,norm))
+        g.setAttribute('color',new T.BufferAttribute(new Uint8Array(g.attributes.position.count*3).fill(255),3,true))
         g.setIndex(new T.BufferAttribute(new Uint16Array(b64buf(src.idx)),1))
         Chars.geos[id]=g
         this.groups[id]=new Crowd(scene,id,320,mat,null)
@@ -98,12 +96,6 @@ const Infected = {
     this.dummy=d
     scene.add(this.rear)
   },
-  frame(name,clip,t,fr){
-    const c=BRIDGE_CAST.models[name].clips[clip]
-    const x=c.loop?(t%c.dur)/c.dur*c.frames:Math.min(t/c.dur*(c.frames-1),c.frames-1)
-    const i=Math.floor(x)
-    fr[0]=c.start+i;fr[1]=c.start+(i+1)%c.frames;fr[2]=x-i
-  },
   render(ents){
     const menu=Game.state==='menu', time=menu?Game.clock:Game.t||0
     this.tick.value=time*11
@@ -116,25 +108,25 @@ const Infected = {
     let rearCount=0
     const cutoff=Input.touchUI||ents.q===0?-15:-19
     for(const list of [ents.live,ents.dying]) for(const z of list){
-      const name=z.type===2?'bloated':z.model===2?'rotten':'walker'
-      const near=z.model===4||(z.type===2 && (z.scale>3||z.z>-12))||(!z.guard&&z.z>-5&&ents.q>0)
+      const name=z.type===2?'warden':z.model===2?'revenant':'walker'
+      const near=z.model===4||(z.type===2 && (z.scale>3||z.z>-12))||(!z.guard&&z.z>-8&&ents.q>0)
       const attacking=z.state==='attack'
-      const clip=z.dying?'Death':z.guard?'Idle':attacking?'Attack':z.type===1||z.type===3?'Run':'Walk'
-      const t=z.dying?z.dying:z.guard?z.animT:attacking?z.atkT/SCRATCH_LEN*BRIDGE_CAST.models[name].clips.Attack.dur:z.animT
-      if(z.type===0 && clip==='Walk' && z.z<cutoff && !z.flash && !z.burn){
+      const clip=z.dying?'death':z.guard?'zidle':attacking?'zscratch':z.limp?'limp':ZTYPES[z.type].anim
+      const t=z.dying || (attacking?z.atkT:z.animT)
+      if(z.type===0 && !z.dying && !attacking && !z.guard && z.z<cutoff && !z.flash){
         const d=this.dummy
         d.scale.setScalar(z.scale/1.27)
         d.position.set(z.x,.91*z.scale,z.z)
         d.updateMatrix()
         this.rear.setMatrixAt(rearCount,d.matrix)
-        this.phase.array[rearCount++]=(name==='rotten'?16:0)+16*((t/BRIDGE_CAST.models[name].clips.Walk.dur)%1)
+        this.phase.array[rearCount++]=(name==='revenant'?16:0)+16*((t/Chars.clips.zwalk.dur)%1)
         continue
       }
-      this.frame(name,clip,t,fr)
+      Chars.sample(clip,t,fr)
       if(z.dying && z.dying<.16 && z.frame>=0){
         fr[1]=fr[0];fr[0]=z.frame;fr[2]=z.dying/.16
       }else z.frame=fr[fr[2]>.5?1:0]
-      this.groups[name+(near?'near':'far')].push(z.x,z.y,z.z,z.yaw,z.scale,z.sx,fr,z.look,z.flash*4,z.burn)
+      this.groups[name+(near?'near':'far')].push(z.x,z.y,z.z,z.yaw,z.scale,z.sx,fr,z.look,z.flash*4,0)
       if(!z.dying)ents.addShadow(z.x,z.z,z.scale*(z.type===2?.87:1.06))
     }
     this.rear.count=rearCount

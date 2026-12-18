@@ -2,12 +2,12 @@ HORDE GUNNERS - CREDITS
 
 Original game: design, code, levels, custom accessories, effects and interface made for this game.
 
-Zombie Walker, Rotten Zombie and Bloated Zombie including animations by vinish.dev
-https://vinish.dev/free-3d-models/zombies
-Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
-Changes include mesh reduction, texture atlasing, recoloring and animation edits. Added weathered apron, iron face guard, boots and cleaver.
-
-Other 3D models - CC0 1.0 (public domain)
+3D models and animations - CC0 1.0 (public domain)
+  Mint - rigged, skinned, simplified and animated for this game:
+  Realistic Zombie Man - https://mint.gg/free-3d-models/realistic-zombie-man
+  Zombie Woman Character - https://mint.gg/free-3d-models/zombie-woman-character
+  Zombie Office Worker - https://mint.gg/free-3d-models/zombie-office-worker
+  License: https://creativecommons.org/publicdomain/zero/1.0/
   Human characters (Universal Base Characters) - Quaternius - https://quaternius.itch.io/universal-base-characters
   Animations (Universal Animation Library 1 and 2) - Quaternius - https://quaternius.itch.io/universal-animation-library
   Guns (Ultimate Gun Pack) - Quaternius - https://quaternius.itch.io/50-lowpoly-guns
@@ -15,7 +15,7 @@ Other 3D models - CC0 1.0 (public domain)
 
 Sound - CC0 1.0 (public domain)
   Gunshots: The Free Firearm Sound Library - https://opengameart.org/content/the-free-firearm-sound-library
-  Other sound effects are synthesised in the game.
+  Bridge wind, warning horn and other sound effects are synthesised in the game.
 
 Music
   Menu: "Zombies Are Coming" by yd (CC0 1.0) - https://opengameart.org/content/zombies-march

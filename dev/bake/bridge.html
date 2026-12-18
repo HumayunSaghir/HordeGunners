@@ -1,216 +1,187 @@
-<!doctype html><script src="importmap.js"></script><script type="module">
+<!doctype html><script src="importmap.js"></script><script src="/game/js/assets-chars.js"></script>
+<script type="module">
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptSimplifier as opt} from '/node_modules/meshoptimizer/meshopt_simplifier.module.js'
 await opt.ready
-opt.useExperimentalFeatures=true
-const tile = x => x-Math.floor(x)
-const canvas=document.createElement('canvas')
-canvas.width=2048;canvas.height=256
-const sheet=canvas.getContext('2d')
-const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
-renderer.setSize(128,128)
-const camera=new T.OrthographicCamera(-1.05,1.05,1.05,-1.05,.01,40)
-camera.position.set(0,3,9);camera.lookAt(0,.86,0)
-const out = {models:{},fps:18}, frames=[]
-function encode(a){
+const A=window.ASSET_CHARS, out={models:{}}
+const bytes=Uint8Array.from(atob(A.anim),s=>s.charCodeAt(0))
+const matrices=Float32Array.from(new Uint16Array(bytes.buffer),T.DataUtils.fromHalfFloat)
+const V=(...xyz)=>new T.Vector3(...xyz)
+const smooth=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
+const encode=a=>{
  const u=new Uint8Array(a.buffer)
  let s=''
  for(let i=0;i<u.length;i+=16384)s+=String.fromCharCode(...u.subarray(i,i+16384))
  return btoa(s)
 }
-for(const key of ['walker','rotten','bloated']){
- const asset=await new GLTFLoader().loadAsync('/dev/out/'+key+'.glb')
- const root=asset.scene, meshes=[]
- root.updateMatrixWorld(true)
- root.traverse(o=>{if(o.isSkinnedMesh)meshes.push(o)})
- const skeleton=meshes[0].skeleton
- const joints=skeleton.bones
- const model=out.models[key]={clips:{},credit:asset.parser.json.asset.copyright}
- const atlas=document.createElement('canvas'), size=key==='rotten'?128:256
- atlas.width=atlas.height=4*size
- const ctx=atlas.getContext('2d')
- const detail=atlas.cloneNode(), normals=detail.getContext('2d')
- normals.fillStyle='#8080ff';normals.fillRect(0,0,detail.width,detail.height)
- let seed=1234
- const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const uvScale=(size-2)/atlas.width
- for(let i=0;i<meshes.length;i++){
-   const {material:m}=meshes[i], x=i%4*size,y=Math.floor(i/4)*size
-   ctx.fillStyle='white';ctx.fillRect(x,y,size,size)
-   if(m.map)ctx.drawImage(m.map.image,x,y,size,size)
-   if(m.normalMap)normals.drawImage(m.normalMap.image,x,y,size,size)
-   if(/Skin|Tank|Shirt|Shorts/.test(m.name)){
-     const im=ctx.getImageData(x,y,size,size),d=im.data
-     for(let j=0;j<d.length;j+=4){
-       const l=d[j]*.32+d[j+1]*.55+d[j+2]*.13
-       const weather=(rand()-.5)*21
-       for(let k=0;k<3;k++)d[j+k]=(l*.66+d[j+k]*.34-110)*1.23+105+weather
-     }
-     ctx.putImageData(im,x,y)
-   }
+function canvas(w,h){
+ const c=document.createElement('canvas')
+ c.width=w;c.height=h
+ return c.getContext('2d')
+}
+const sheet=canvas(2048,256)
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+renderer.setSize(128,128)
+const camera=new T.OrthographicCamera(-1.05,1.05,1.05,-1.05,.01,40)
+camera.position.set(0,3,9);camera.lookAt(0,.86,0)
+// Mint's static scans have different rest poses. Landmarks in the source mesh describe
+// shoulder, elbow and wrist on the positive-X side, then the pelvis and ankle offsets.
+const cast=[
+ ['walker','realistic-zombie-man',[[.195,1.45,-.056],[.33,1.17,-.025],[.38,.93,.034]],-.03,-.071],
+ ['revenant','zombie-woman-character',[[.17,1.47,-.145],[.34,1.32,-.075],[.423,1.44,.09]],-.075,-.145],
+ ['warden','zombie-office-worker',[[.2,1.45,.02],[.35,1.25,.032],[.43,1.11,.239]],.019,-.109]
+]
+for(const [key,slug,arm,hip,ankle] of cast){
+ const boss=key==='warden', dress=key==='revenant'
+ const obj=(await new GLTFLoader().loadAsync('/dev/out/'+slug+'.glb')).scene.children[0]
+ const g=obj.geometry, attr=g.attributes, P=attr.position
+ const model=out.models[key]={slug}
+ const tex=canvas(boss?1024:768,boss?1024:768)
+ for(const [prop,src] of [['map',obj.material.map],['normal',obj.material.normalMap]]){
+   tex.drawImage(src.image,0,0,tex.canvas.width,tex.canvas.height)
+   model[prop]=tex.canvas.toDataURL('image/webp',prop==='map'?.91:.72)
  }
- // Reserve the last tile for the butcher's weathered canvas.
- if(key==='bloated'){
-   ctx.save();ctx.translate(3*size,3*size)
-   ctx.fillStyle='#b5a38a';ctx.fillRect(0,0,size,size)
-   for(let i=0;i<36000;i++){
-     ctx.fillStyle=rand()<.5?'#25130726':'#fffadb36'
-     ctx.fillRect(rand()*size,rand()*size,1,rand()*6)
-   }
-   for(let i=0;i<48;i++){
-     const x=rand()*size,y=rand()*size
-     ctx.fillStyle='#460b06a8'
-     ctx.fillRect(x,y,rand()*2,rand()*55)
-     for(let j=0;j<44;j++){
-       const rad=rand()**3*24,a=rand()*6.28
-       ctx.beginPath();ctx.arc(x+Math.cos(a)*rad,y+Math.sin(a)*rad,rand()*2.5,0,6.29);ctx.fill()
-     }
-   }
-   ctx.restore()
+ const [shoulder,elbow,wrist]=arm.map(p=>V(...p))
+ const toBind=(p,a,b,u,v)=>{
+   const direction=b.clone().sub(a)
+   const q=new T.Quaternion().setFromUnitVectors(direction.clone().normalize(),V(1,0,0))
+   const result=p.clone().sub(a).applyQuaternion(q)
+   result.x*= (v-u)/direction.length()
+   return result.add(V(u,1.455,-.065))
  }
- model.normal=detail.toDataURL('image/webp',.78)
- model.map=atlas.toDataURL('image/jpeg',.92)
- for(const lod of ['near','far']){
-   const pos=[],norm=[],colors=[],indices=[],si=[],sw=[],uv=[]
-   meshes.forEach(({geometry:g,material:m},slot)=>{
-     const a=Object.fromEntries(Object.entries(g.attributes).map(([k,v])=>[k,v.isInterleavedBufferAttribute?v.clone():v])), p=a.position
-     const vertices=new Map(), remap=new Map()
-     const src=Uint32Array.from(g.index.array,j=>{
-       if(lod==='near')return j
-       const hash=[p.getX(j),p.getY(j),p.getZ(j)].map(n=>Math.round(n*10000)).join(',')
-       if(!vertices.has(hash))vertices.set(hash,j)
-       return vertices.get(hash)
-     })
-     if(lod==='far' && /Lace|Button|Boil|Hair|Gum|Teeth|Sole/.test(m.name))return
-     const ratio=lod==='far'?.014:key==='bloated'?.22:.13
-     const [ix]=opt.simplify(src,p.array,3,3*Math.ceil(src.length*ratio/3),1,[])
-     for(const j of ix){
-       if(!remap.has(j)){
-         remap.set(j,pos.length/3)
-         for(let k=0;k<3;k++){
-           pos.push(p.getComponent(j,k))
-           norm.push(Math.round(a.normal.getComponent(j,k)*127))
-           let tint=a.color?a.color.getComponent(j,k):1
-           if(m.name.startsWith('Skin')){
-             const dy=p.getY(j)-(key==='bloated'?1.624:key==='walker'?1.671:1.661)
-             const dx=Math.abs(p.getX(j))-.032
-             const sockets=p.getZ(j)>.042?Math.exp(-dx*dx*2300-dy*dy*2600):0
-             tint*=(1-.93*sockets)*[1.08,.91,.9][k]
-           }
-           if(m.name==='Eye'||m.name==='Teeth')tint*=.31
-           colors.push(Math.round(Math.min(1,tint*m.color['rgb'[k]])*255))
-         }
-         for(let k=0;k<4;k++){
-           si.push(a.skinIndex.getComponent(j,k))
-           sw.push(Math.round(255*a.skinWeight.getComponent(j,k)))
-         }
-         uv.push((slot%4*size+1)/atlas.width+tile(a.uv?.getX(j)||0)*uvScale,
-            (Math.floor(slot/4)*size+1)/atlas.height+tile(a.uv?.getY(j)||0)*uvScale)
-       }
-       indices.push(remap.get(j))
-     }
+ const si=new Uint8Array(P.count*4), sw=new Uint8Array(P.count*4)
+ const original=P.clone()
+ for(let j=0;j<P.count;j++){
+   const s=P.getX(j)<0?-1:1,x=Math.abs(P.getX(j)),y=P.getY(j)+(boss?.917:.946),z=P.getZ(j)
+   const p=V(x,y,z),weights=new Map()
+   const add=(b,w)=>{if(w>0)weights.set(b,(weights.get(b)||0)+w)}
+   const armStart=(dress?.15:.17)+.07*(1-smooth(y,1.01,1.30))
+   const limb=smooth(x,armStart,armStart+.065)*smooth(y,dress?1.12:boss?.74:.58,dress?1.22:boss?.87:.73)*(1-smooth(y,1.46+.25*smooth(x,.21,.31),1.57+.25*smooth(x,.21,.31)))
+   const foot=1-smooth(y,.055,.17), thigh=smooth(y,.43,.61)
+   const leg=(1-limb)*(1-smooth(y,.79,1.05)),torso=1-limb-leg
+   const side=s>0?15:19
+   function legWeights(b,k){add(b,k*thigh);add(b+1,k*(1-thigh)*(1-foot));add(b+2,k*foot)}
+   const center=dress?.5*(1-smooth(x,.015,.17))*smooth(y,.135,.255):0
+   legWeights(side,leg*(1-center));legWeights(side===15?19:15,leg*center)
+   const levels=[.94,1.07,1.18,1.31,1.475,boss?1.544:1.576]
+   let k=0
+   while(k<4&&y>levels[k+1])k++
+   const f=smooth(y,levels[k],levels[k+1])
+   add(k+1,torso*(1-f));add(k+2,torso*f)
+   const rootZ=T.MathUtils.lerp(ankle+.088,hip+.043,smooth(y,.06,.92))
+   const pos=V(x,y,z-rootZ)
+   // Remove the wide stance and bent knees before binding to the library skeleton.
+   pos.x-=(boss?.095:.06)*smooth(x,0,.114)*(1-smooth(y,.18,1.01))
+   if(boss)pos.z-=.082*Math.sin(Math.min(1,y)*Math.PI)
+   if(y>1.48)pos.z-=(boss?.169:dress?-.041:.067)*smooth(y,1.375,1.572)
+   if(limb){
+     const upper=toBind(p,shoulder,elbow,.212,.463),lower=toBind(p,elbow,wrist,.463,.706)
+     const bend=smooth((upper.x+lower.x)*.5,.399,.53)
+     const hand=smooth(lower.x,.65,.756)*bend
+     const b=s>0?8:12
+     add(b,limb*(1-bend));add(b+1,limb*(bend-hand));add(b+2,limb*hand)
+     pos.lerp(upper.lerp(lower,bend),limb)
+   }
+   P.setXYZ(j,s*pos.x,pos.y,pos.z)
+   const influences=[...weights.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4)
+   const total=influences.reduce((sum,[,w])=>sum+w,0)
+   let remaining=255
+   influences.forEach(([b,w],i)=>{
+     si[j*4+i]=b
+     const weight=i===influences.length-1?remaining:Math.min(remaining,Math.round(255*w/total))
+     sw[j*4+i]=weight; remaining-=weight
    })
-   if(key==='bloated'){
-     // A cloth apron weighted down the spine, riveted iron face guard and cleaver on the right hand.
-     function put(p,bone,c,u=.6,v=.12){
-       pos.push(...p);norm.push(0,0,127);colors.push(...c)
-       si.push(bone,0,0,0);sw.push(255,0,0,0);uv.push(u,v)
-     }
-     function rigid(g,bone,c,x,y,z,rx=0){
-       g.rotateX(rx);g.translate(x,y,z)
-       const offset=pos.length/3,a=g.attributes
-       for(let j=0;j<a.position.count;j++){
-         put([a.position.getX(j),a.position.getY(j),a.position.getZ(j)],bone,c)
-         norm.splice(norm.length-3,3,...[0,1,2].map(k=>Math.round(a.normal.getComponent(j,k)*127)))
-       }
-       for(const i of g.index.array) indices.push(i+offset)
-     }
-     const rows=[[.61,.255,.221,0],[.73,.266,.223,0],[.936,.266,.255,0],[1.04,.26,.276,1],[1.15,.234,.267,2],[1.27,.196,.215,3],[1.36,.15,.172,3]]
-     for(const [i,[y,w,d,b]] of rows.entries())for(let j=0;j<=18;j++){
-       const a=(j/18-.5)*2.54,k=pos.length/3
-       const pleat=Math.sin(j*2.9)*.008
-       put([w*Math.sin(a),y+(i?0:.024*Math.sin(j*17)),d*Math.cos(a)+pleat],b,[207,202,197],.756+j*.0132,.99-i*.039)
-       norm.splice(norm.length-3,3,Math.round(127*Math.sin(a)),0,Math.round(127*Math.cos(a)))
-       if(i&&j)indices.push(k-20,k-19,k,k-20,k,k-1)
-     }
-     for(const s of [-1,1]){
-       rigid(new T.BoxGeometry(.024,.139,.026),3,[55,32,18],s*.109,1.393,.106,-.79)
-       rigid(new T.BoxGeometry(.024,.039,.18),3,[55,32,18],s*.109,1.442,-.012)
-     }
-     // A curved cage, with the eyes recessed behind a narrow opening.
-     for(const y of [1.577,1.674]){
-       const guard=new T.CylinderGeometry(.117,.109,y>1.6?.072:.061,24,1,true,-1.32,2.64)
-       rigid(guard,5,[42,36,30],0,y,.017)
-       for(const s of [-1,1]){
-         rigid(new T.SphereGeometry(.007,8,6),5,[126,99,68],s*.08,y,.1)
-         rigid(new T.BoxGeometry(.019,.023,.151),5,[19,12,9],s*.099,y,-.03)
-       }
-     }
-     for(let j=-4;j<=4;j++){
-       const x=j*.018
-       rigid(new T.BoxGeometry(.01,.065,.014),5,[14,10,9],x,1.57,.133-x*x*4.5)
-     }
-     rigid(new T.BoxGeometry(.024,.119,.027),5,[57,43,34],0,1.625,.128,.13)
-     for(const [s,foot,calf] of [[1,58,57],[-1,63,62]]){
-       rigid(new T.SphereGeometry(1,12,7).scale(.068,.059,.137),foot,[17,12,9],s*.113,.053,.021)
-       rigid(new T.CylinderGeometry(.071,.063,.192,12),calf,[23,17,12],s*.113,.145,-.038)
-       rigid(new T.CylinderGeometry(.078,.076,.023,12),calf,[38,29,21],s*.113,.239,-.038)
-     }
-     rigid(new T.BoxGeometry(.06,.055,.32),35,[42,22,11],-.79,1.39,.045)
-     rigid(new T.BoxGeometry(.18,.025,.35),35,[63,54,47],-.845,1.39,.33)
-     rigid(new T.BoxGeometry(.018,.027,.35),35,[208,199,177],-.94,1.39,.33)
-   }
-   console.log(key,lod,pos.length/3,indices.length/3)
-   model[lod]={pos:encode(new Float32Array(pos)),nrm:encode(new Int8Array(norm)),col:encode(new Uint8Array(colors)),uv:encode(new Float32Array(uv)),si:encode(new Uint8Array(si)),sw:encode(new Uint8Array(sw)),idx:encode(new Uint16Array(indices))}
  }
- const mixer=new T.AnimationMixer(root)
- out.nb=joints.length
- for(const clip of asset.animations){
-   if(!['Idle','Walk','Run','Attack','Death','Scream'].includes(clip.name)) continue
-   const loop=['Walk','Run','Idle'].includes(clip.name)
-   const count=Math.ceil(clip.duration*out.fps)
-   model.clips[clip.name]={start:frames.length/12/out.nb,frames:count,loop,dur:clip.duration}
-   const act=mixer.clipAction(clip)
-   act.reset().play()
-   for(let i=0;i<count;i++){
-     mixer.setTime(clip.duration*i/count)
-     root.updateMatrixWorld(true)
-     if(key==='bloated' && ['Idle','Walk'].includes(clip.name)){
-       if(clip.name==='Walk'){
-         const identity = new T.Quaternion()
-         for(const i of [56,57,61,62])joints[i].quaternion.slerp(identity,.58)
-       }
-       for(const [i,s] of [[9,1],[33,-1]]){
-         joints[i].quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-s*.48))
-       }
-       joints[5].quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),clip.name==="Walk"?-.34:-.22))
-       root.updateMatrixWorld(true)
+ // Omit the display base from the office worker.
+ const indices=[]
+ for(let j=0;j<g.index.count;j+=3){
+   const tri=g.index.array.subarray(j,j+3)
+   if(boss && tri.every(i=>original.getY(i)<-.912))continue
+   indices.push(...tri)
+ }
+ // Smooth the change in pose and the weights across welded seams, preserving surface detail.
+ const neighbors=new Map(),links=[]
+ const sourcePoint=i=>V().fromBufferAttribute(original,i)
+ for(let i=0;i<P.count;i++){
+   const key=sourcePoint(i).toArray().map(x=>Math.round(x*10000)).join(',')
+   if(!neighbors.has(key))neighbors.set(key,new Set())
+   links.push(neighbors.get(key))
+ }
+ for(let j=0;j<indices.length;j+=3){
+   const tri=indices.slice(j,j+3)
+   for(const i of tri)for(const n of tri)links[i].add(n)
+ }
+ for(let step=0;step<6;step++){
+   const prev=P.clone(),oldSi=si.slice(),oldSw=sw.slice()
+   for(let i=0;i<P.count;i++){
+     if(!links[i].size || original.getY(i)<-.16)continue
+     const offset=V(),weights=new Map()
+     for(const j of links[i]){
+       offset.add(V().fromBufferAttribute(prev,j).sub(sourcePoint(j)))
+       for(let a=j*4;a<j*4+4;a++)if(oldSw[a])weights.set(oldSi[a],(weights.get(oldSi[a])||0)+oldSw[a])
      }
-     joints.forEach((b,j)=>{
-       const m=meshes[0]
-       const e=m.bindMatrixInverse.clone().multiply(b.matrixWorld).multiply(skeleton.boneInverses[j]).multiply(m.bindMatrix).elements
-       for(let k=0;k<3;k++)frames.push(e[k],e[k+4],e[k+8],e[k+12])
+     const p=sourcePoint(i).addScaledVector(offset,1/links[i].size)
+     P.setXYZ(i,p.x,p.y,p.z)
+     const sorted=[...weights.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4)
+     let left=255,sum=sorted.reduce((s,e)=>s+e[1],0)
+     sw.fill(0,i*4,i*4+4)
+     sorted.forEach(([bone,w],j)=>{
+       si[4*i+j]=bone
+       const value=j===sorted.length-1?left:Math.min(left,Math.round(w*255/sum))
+       sw[4*i+j]=value;left-=value
      })
    }
-   if(clip.name==='Walk'&&key!=='bloated'){
-     const scene=new T.Scene()
-     scene.add(root,new T.HemisphereLight(0xfff5dc,0x7f89aa,1.8))
-     const light=new T.DirectionalLight(0xffedd9,2.3)
-     light.position.set(-4,6,5);scene.add(light)
-     for(let i=0;i<16;i++){
-       mixer.setTime(clip.duration*i/16)
-       renderer.render(scene,camera)
-       sheet.drawImage(renderer.domElement,i*128,key==='walker'?0:128)
+ }
+ g.setIndex(indices);g.computeVertexNormals()
+ for(const lod of ['near','far']){
+   const far=lod==='far',weld=new Map(),remap=new Map()
+   const src=Uint32Array.from(indices,i=>{
+     if(!far)return i
+     const hash=V().fromBufferAttribute(P,i).toArray().map(n=>Math.round(n*30)).join(',')
+     if(!weld.has(hash))weld.set(hash,i)
+     return weld.get(hash)
+   })
+   const clean=src.filter((v,i)=>{const t=i-i%3;return src[t]!==src[t+1]&&src[t]!==src[t+2]&&src[t+1]!==src[t+2]})
+   const [ix]=opt.simplify(clean,P.array,3,Math.min(clean.length,(far?1800:boss?17500:9300)*3),1,[])
+   const pos=[],norm=[],uv=[],bones=[],weights=[],idx=[]
+   for(const i of ix){
+     if(!remap.has(i)){
+       remap.set(i,pos.length/3)
+       pos.push(P.getX(i),P.getY(i),P.getZ(i))
+       for(let k=0;k<3;k++)norm.push(Math.round(attr.normal.getComponent(i,k)*127))
+       uv.push(attr.uv.getX(i),attr.uv.getY(i))
+       bones.push(...si.subarray(i*4,i*4+4));weights.push(...sw.subarray(i*4,i*4+4))
      }
-     scene.remove(root)
+     idx.push(remap.get(i))
    }
-   mixer.stopAllAction()
+   console.log(key,lod,pos.length/3,idx.length/3)
+   model[lod]={pos:encode(new Float32Array(pos)),nrm:encode(new Int8Array(norm)),uv:encode(new Float32Array(uv)),si:encode(new Uint8Array(bones)),sw:encode(new Uint8Array(weights)),idx:encode(new Uint16Array(idx))}
+ }
+ if(boss)continue
+ const scene=new T.Scene(),light=new T.DirectionalLight(0xffedd9,2.5)
+ light.position.set(-4,6,5)
+ obj.material=new T.MeshLambertMaterial({map:obj.material.map,side:T.DoubleSide})
+ scene.add(obj,light,new T.HemisphereLight(0xe4edff,0x756d6a,1.35))
+ const rest=P.clone()
+ for(let frame=0;frame<16;frame++){
+   const offset=(A.clips.zwalk.start+frame*2)*A.bones.length*12
+   for(let i=0;i<P.count;i++){
+     const v=V().fromBufferAttribute(rest,i),xyz=[0,0,0]
+     for(let j=i*4;j<i*4+4&&sw[j];j++){
+       for(let k=0;k<3;k++){
+         const n=offset+si[j]*12+k*4
+         xyz[k]+=(matrices[n]*v.x+matrices[n+1]*v.y+matrices[n+2]*v.z+matrices[n+3])*sw[j]/255
+       }
+     }
+     P.setXYZ(i,...xyz)
+   }
+   P.needsUpdate=true;g.computeVertexNormals()
+   renderer.render(scene,camera)
+   sheet.drawImage(renderer.domElement,frame*128,dress?128:0)
  }
 }
-out.sheet=canvas.toDataURL("image/webp",.88)
-out.anim=encode(Uint16Array.from(frames,T.DataUtils.toHalfFloat))
-out.total=frames.length/12/out.nb
+out.sheet=sheet.canvas.toDataURL('image/webp',.91)
 window.__out=out
 document.title='done'
 </script>

@@ -1,4 +1,4 @@
-// Frame-time measurement on the real GPU during a busy level (bot playing, big squad, flamethrower).
+// Frame-time measurement on the real GPU during a busy level (bot playing, big squad, automatic shotgun).
 // node dev/perf.cjs [desktop|phone] [level] [seconds]   phone = 390x844 touch, DPR 2.75, CPU throttled 2x
 const { launch, watch, ready, url, BOT } = require('./lib.cjs')
 const [mode = 'desktop', level = '8', secs = '20'] = process.argv.slice(2)

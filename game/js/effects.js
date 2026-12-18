@@ -15,7 +15,7 @@ const SMOKE_FS = `varying vec4 vC; void main(){ vec2 c = gl_PointCoord - 0.5; fl
 float a = max(1.0 - d, 0.0); gl_FragColor = vec4(vC.rgb, a * a * vC.a); }`
 
 function makeParticles(cap, fs, blending) {
-  const P = { cap, n: 0, imm: 0 }
+  const P = { cap, n: 0 }
   for (const k of PKEYS) P[k] = new Float32Array(cap)
   const geo = new T.BufferGeometry()
   P.pos = new Float32Array(cap * 3); P.tint = new Float32Array(cap * 4); P.size = new Float32Array(cap)
@@ -33,8 +33,8 @@ const FX = {
   shake: 0, glow: null, smoke: null, deb: null,
   build(scene, q, touch) {
     const lo = touch || q === 0
-    this.glowCap = lo ? 700 : 1300; this.immCap = lo ? 500 : 900
-    this.glow = makeParticles(this.glowCap + this.immCap, GLOW_FS, T.AdditiveBlending)
+    this.glowCap = lo ? 700 : 1300
+    this.glow = makeParticles(this.glowCap, GLOW_FS, T.AdditiveBlending)
     this.glow.points.renderOrder = 6
     this.smoke = makeParticles(lo ? 160 : 320, SMOKE_FS, T.NormalBlending)
     this.smoke.points.renderOrder = 4
@@ -90,11 +90,11 @@ const FX = {
   },
   // Muzzle flash sized by the gun: a hot core, a forward star and a wisp of smoke.
   muzzle(x, y, z, w) {
-    const G = this.glow, k = [0.8, 0.85, 1.1, 1.0, 1.5, 1.6, 1.15][w] || 1
+    const G = this.glow, k = [0.8, 0.85, 1.1, 1.0, 1.5, 1.6, 1.15, 1.08, 1.45, 1.85][w] || 1
     this.add(G, x, y, z - 0.05, 0, 0, -2, 0.05, 1.0 * k, 0.3, 0xfff6d0, 0xffa040)
     this.add(G, x, y, z - 0.3 * k, U.rand(-0.6, 0.6), U.rand(-0.3, 0.6), -9, 0.07, 0.5 * k, 0.1, 0xffd070, 0xff6020)
-    if (w === 4) for (let i = 0; i < 4; i++) this.add(G, x, y, z - 0.2, U.rand(-3, 3), U.rand(-1, 2), -12, 0.06, 0.3, 0.05, 0xffe0a0, 0xff6020)
-    if (Math.random() < (w === 4 || w === 5 ? 1 : 0.25)) this.add(this.smoke, x, y, z - 0.3, U.rand(-0.3, 0.3), 0.6, -1, 0.6, 0.25 * k, 1.0 * k, 0x9a9090, 0x6a6266, 0, 2, 0.28)
+    if (w === 4 || w === 8) for (let i = 0; i < 4; i++) this.add(G, x, y, z - 0.2, U.rand(-3, 3), U.rand(-1, 2), -12, 0.06, 0.3, 0.05, 0xffe0a0, 0xff6020)
+    if (Math.random() < (w === 4 || w === 5 || w >= 8 ? 1 : 0.25)) this.add(this.smoke, x, y, z - 0.3, U.rand(-0.3, 0.3), 0.6, -1, 0.6, 0.25 * k, 1.0 * k, 0x9a9090, 0x6a6266, 0, 2, 0.28)
   },
   // Spent brass flying out to the right of the gun.
   shell(x, y, z, n) {
@@ -113,22 +113,6 @@ const FX = {
   // Bullet impact on a zombie: a small spray of dark blood.
   blood(x, y, z, n) {
     for (let k = 0; k < (n || 3); k++) this.add(this.smoke, x, y, z, U.rand(-1.5, 1.5), U.rand(0.5, 2.5), U.rand(-2.5, 0.5), U.rand(0.25, 0.45), 0.18, 0.5, 0x8a0a0a, 0x3a0404, -9, 1, 0.9)
-  },
-  flameMuzzle(x, y, z) { if (Math.random() < 0.5) this.add(this.glow, x, y, z - 0.1, 0, 0, -3, 0.07, 0.6, 0.3, 0xfff0a0, 0xff7020) },
-  // Flamethrower bullets are drawn directly as fire (one frame each).
-  flameBullet(x, y, z, t, vx, vz) {
-    const G = this.glow
-    // Two overlapping blobs per flame bullet make a continuous stream: white-hot core, orange, then red.
-    for (let k = 0; k < 2; k++) {
-      if (G.imm >= this.immCap) return
-      const i = this.glowCap + G.imm++, back = k * 0.022
-      const tt = Math.max(0, t - k * 0.04)
-      const s = 0.55 + tt * 2.6, fade = tt < 0.1 ? 0.6 + tt * 4 : 1 - (tt - 0.1) / 0.9
-      G.pos[i * 3] = x - vx * back; G.pos[i * 3 + 1] = y + tt * 0.9; G.pos[i * 3 + 2] = z - vz * back
-      G.tint[i * 4] = 1; G.tint[i * 4 + 1] = Math.max(0.15, 0.95 - tt * 0.95); G.tint[i * 4 + 2] = Math.max(0.03, 0.7 - tt * 1.6); G.tint[i * 4 + 3] = Math.max(fade, 0) * 1.25
-      G.size[i] = s
-    }
-    if (t > 0.55 && Math.random() < 0.03) this.add(this.smoke, x, y + 0.6, z, U.rand(-0.3, 0.3), 1.2, 0, 0.9, 0.6, 1.8, 0x3a2a2a, 0x2a2224, 0, 0.5, 0.3)
   },
   spark(x, y, z, color) {
     const G = this.glow
@@ -232,18 +216,7 @@ const FX = {
         P.tint[i * 4 + 3] = f * P.a0[i]
         P.size[i] = P.s0[i] + (P.s1[i] - P.s0[i]) * t
       }
-      let count = P.n
-      if (P === this.glow && P.imm) {
-        // Move the one-frame flame particles right after the simulated ones.
-        const base = this.glowCap
-        if (P.n < base) {
-          P.pos.copyWithin(P.n * 3, base * 3, (base + P.imm) * 3)
-          P.tint.copyWithin(P.n * 4, base * 4, (base + P.imm) * 4)
-          P.size.copyWithin(P.n, base, base + P.imm)
-        }
-        count = P.n + P.imm
-      }
-      P.imm = 0
+      const count = P.n
       P.geo.setDrawRange(0, count)
       if (count) for (const a of AKEYS) { const at = P.geo.attributes[a]; at.needsUpdate = true; at.clearUpdateRanges && at.clearUpdateRanges(); at.addUpdateRange && at.addUpdateRange(0, count * at.itemSize) }
     }
