@@ -16,6 +16,7 @@ const Input = {
     this.touchUI = this.guessTouch()
     const blockKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'PageUp', 'PageDown', 'Home', 'End'])
     window.addEventListener('keydown', e => {
+      if (e.target.matches?.('input[type=range]') && e.code!=='Escape')return
       if (blockKeys.has(e.code)) e.preventDefault()
       if (!this.enabled) return
       if (e.code === 'Space' && !e.repeat) Game.overdrive()
@@ -23,7 +24,10 @@ const Input = {
         // One physical press toggles pause exactly once: key repeats are ignored and the event is not
         // passed on, so the pause menu that just opened can't see the same press and close again.
         e.preventDefault(); e.stopImmediatePropagation()
-        if (!e.repeat && this.onPause) this.onPause()
+        if (!e.repeat) {
+          if (e.code==='Escape' && UI.back())return
+          if (this.onPause)this.onPause()
+        }
         return
       }
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.left = true

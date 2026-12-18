@@ -9,7 +9,7 @@ const Tactics={
   ],
   uniforms:[
     ['Cobalt',0x147cdd,0x0b62ce],['Ember',0xe06629,0x693725],
-    ['Glacier',0xa5ebf8,0x285f85],['Violet',0xbf71ff,0x603890],['Viper',0x68df80,0x1a6450]
+    ['Glacier',0xa5ebf8,0x285f85],['Violet',0xbf71ff,0x603890],['Viper',0x68df80,0x1a6450],['Gilded',0xe1aa52,0x262f36]
   ],
   columns(n,shape){return shape===1?5:shape===2?2:n>=10?4:3},
   setup(r){
@@ -25,7 +25,7 @@ const Tactics={
     r.evades=0
     r.hitsTaken=0
     r.plates=0
-    r.pick=(r.n-1)%3
+    Ops.setup(r)
   },
   choices:[
     ['Piercing rounds','Shoot through one more target',r=>r.pierce=1],
@@ -36,11 +36,31 @@ const Tactics={
     ['Boss hunter','+50% damage against bosses',r=>r.hunter=true],
     ['Reinforce','Add two riflemen or heal a full squad',()=>{if(!Game.addTemp(2))Game.healAll()}],
     ['Fast cycle','+22% rate of fire',r=>r.rateMul*=1.22],
-    ['Shock ammo','+30% damage and refill Overdrive',r=>{r.dmgMul*=1.3;r.charge=100}]
+    ['Shock ammo','+30% damage and refill Overdrive',r=>{r.dmgMul*=1.3;r.charge=100}],
+    ['Blast rounds','Splash damage every second',r=>r.explosive=true],
+    ['Marksman','Center hits deal double damage',r=>r.critical=true],
+    ['Escort drone','Adds an airborne rifle',r=>{r.drone=true;r.droneAt=Game.t}],
+    ['Shield','Block all damage for 9s',r=>r.shieldUntil=Game.t+9],
+    ['Double time','Double fire rate for 10s',r=>r.doubleUntil=Game.t+10],
+    ['Reserve cell','Fill Overdrive',r=>r.charge=100],
+    ['Medic','Restore 25 HP per gunner',()=>{for(const s of Game.squad)if(s.alive)s.hp=Math.min(s.max,s.hp+25)}]
   ],
   offer(r){
+    // Keep a defensive option in every draw, and never repeat a permanent perk.
+    const draw=ids=>{
+      const pool=ids.filter(i=>!r.taken.includes(i))
+      return pool[Math.floor(r.roll()*pool.length)] ?? 10
+    }
+    const first=!r.offered && r.n===1 ? 0 : draw([0,2,4,5,6,7,8])
+    const second=draw([1,3,9])
+    r.options=[first,second,draw([0,2,4,5,6,7,8,10].filter(i=>i!==first))]
+    if(r.endless){
+      // The same timed choices for everyone in a season, without permanent stacking.
+      r.options=[10,9,11,12]
+      r.options.splice(Math.floor(r.roll()*4),1)
+    }
     r.offered=true
-    r.options=[r.pick*2,r.pick*2+1]
+    r.nextPick=Game.t+32
     r.expiry=Game.t+7
     const box=U.$('#fieldPick')
     r.options.forEach((id,i)=>{
@@ -48,12 +68,14 @@ const Tactics={
       box.children[i].innerHTML='<b>'+(Input.touchUI?'':(i+1)+' · ')+name+'</b><small>'+desc+'</small>'
     })
     UI.hint(null)
+    box.classList.toggle('bossPick',Game.phase==='boss')
     box.hidden=false
     Sound.rack()
   },
   choose(i){
     const r=Game.run
-    if(Game.state!=='play'||!r.options)return
+    if(Game.state!=='play'||!r.options||r.options[i]==null)return
+    if(!r.endless && ![1,3,9,10].includes(r.options[i]))r.taken.push(r.options[i])
     const [name,,grant]=this.choices[r.options[i]]
     r.options=null
     U.$('#fieldPick').hidden=true
@@ -127,6 +149,7 @@ const Tactics={
       m.rotation.set(0,.28*t,a.site===1 ? .3*(1-t):0)
     })
   },
+  inLane(s,a){return Math.abs(s.x-a.center)<a.width},
   ground(r){
     for(let i=r.ground.length-1;i>=0;i--){
       const a=r.ground[i]
@@ -144,7 +167,7 @@ const Tactics={
         continue
       }
       r.ground.splice(i,1)
-      const hit=Game.squad.filter(s=>s.alive && Math.abs(s.x-a.center)<a.width)
+      const hit=Game.squad.filter(s=>s.alive && this.inLane(s,a))
       if(!hit.length){
         r.evades++
         r.charge=Math.min(100,r.charge+15)
@@ -164,8 +187,23 @@ const Tactics={
     }
   },
   update(r,L){
-    if(r.options && Game.t>=r.expiry)this.choose(r.lost || r.hitsTaken>140?1:0)
-    if(Game.phase!=='waves')return
+    if(r.options && Game.t>=r.expiry){
+      if(!r.endless && (r.n===1 || r.moved))this.choose(r.lost || r.hitsTaken>140?1:0)
+      else{
+        r.options=null
+        U.$('#fieldPick').hidden=true
+        r.charge=Math.min(100,r.charge+10)
+      }
+    }
+    if(r.endless){
+      if(!r.options && Game.t>=r.nextPick && !r.breakUntil)this.offer(r)
+      return
+    }
+    Ops.update(r)
+    if(Game.phase!=='waves'){
+      if(Game.phase==='boss' && Game.t>=r.nextPick && !r.options && Ents.boss?.hp>Ents.boss?.max*.25)this.offer(r)
+      return
+    }
     if(r.remaining<=18 && !r.finalRush){
       r.finalRush=true
       for(const z of Ents.live){
@@ -178,7 +216,7 @@ const Tactics={
     }
     if(r.remaining>18 && Game.t>=r.nextRush)this.rally(r)
     if(r.remaining>24 && Game.t>=r.nextHazard && !r.options)this.warn(r,L.site)
-    if(!r.offered && r.remaining<L.total*.57 && !r.ground.length && r.remaining>18)this.offer(r)
+    if(((!r.offered && r.remaining<L.total*.57) || Game.t>=r.nextPick) && !r.options && !r.ground.length && r.remaining>18)this.offer(r)
     this.ground(r)
   },
   boss(b){
@@ -207,18 +245,7 @@ const Tactics={
     }
     let soon=null
     for(const a of r.ground){
-      const t=Math.max(0,a.delay-Game.t+a.start)
       if(!soon||a.start+a.delay<soon.start+soon.delay)soon=a
-      g.beginPath()
-      const end=Save.d.formation===2?6.2:3.6
-      for(const [x,z] of [[-1,-3],[1,-3],[1,end],[-1,end]]){
-        UI.project(a.center+x*a.width,.09,z,cam)
-        g.lineTo(UI._v.x,UI._v.y)
-      }
-      g.closePath()
-      g.fillStyle='rgba(245,52,18,'+(.11+.2*(1-t/a.delay))+')'
-      g.fill()
-      g.strokeStyle=t<.6?'#fff1a1':'#ff643b';g.lineWidth=2;g.stroke()
     }
     if(soon){
       const x=UI.w/2,y=Math.max(68,UI.h*.205)
@@ -227,7 +254,7 @@ const Tactics={
       g.fillText(this.sites[soon.site]+'  ·  MOVE  '+Math.max(0,soon.start+soon.delay-Game.t).toFixed(1),x,y)
     }
     const b=Ents.boss
-    if(b && !b.dying && b.plate && UI.project(b.x+b.plateSide*1.07,1.28*b.scale,b.z,cam)){
+    if(b && !b.dying && b.plate && UI.project(b.x+b.plateSide*1.07,1.28*b.scale,b.z+1.2,cam)){
       const x=UI._v.x,y=UI._v.y,size=12*UI.s
       g.lineWidth=4;g.strokeStyle='#211208';g.beginPath();g.arc(x,y,size,0,Math.PI*2);g.stroke()
       g.lineWidth=3;g.strokeStyle='#ffcc4b';g.beginPath();g.arc(x,y,size,-Math.PI/2,Math.PI*2*b.plate/b.plateMax-Math.PI/2);g.stroke()

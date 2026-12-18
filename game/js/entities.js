@@ -81,7 +81,7 @@ const Ents = {
     if(slot && !slot.alive && !slot.dying)zb=slot
     else for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
     if (!zb) return null
-    zb.pack=false;zb.variant=-1;zb.wind=zb.dash=0;zb.armor=false
+    zb.armored=false;zb.pack=false;zb.variant=-1;zb.wind=zb.dash=0;zb.armor=false
     zb.rushAt=0; zb.pushX=zb.pushZ=0; zb.clip=null; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
     zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx * U.rand(.93,1.06)
@@ -107,6 +107,7 @@ const Ents = {
   // Killed: plays the fall, stays a moment, then sinks away.
   killZombieBody(zb) {
     this.removeZombie(zb)
+    zb.spin=U.clamp(zb.pushX*.6+(zb.look.seed%1-.5)*3,-4,4)
     zb.dying = 0.001; zb.animT = 0; zb.flash = 0
     this.dying.push(zb)
   },
@@ -142,6 +143,7 @@ const Ents = {
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const zb = this.dying[i]
       this.impulseStep(zb,h)
+      if(zb.dying<.58)zb.yaw+=h*zb.spin*(1-zb.dying/.58)
       zb.dying += h
       zb.animT += h * (1.06 + .12*(zb.id%4))
       zb.z -= h * Math.max(0,1-zb.dying*3) * (zb.type === 2 ? .7 : 2.1)
@@ -164,7 +166,7 @@ const Ents = {
     const team=Save.d.uniform?palette[1]:0x76eaff
     const look = {c0:rgb(palette[1]),c1:rgb(palette[2]),c2:[...rgb(SKIN[slot%SKIN.length]),3],c3:rgb(0x415569),seed:slot*3.1}
     return {
-      slot, temp: !!temp, color: team, look, hp: 100, max: 100, alive: true, x: 0, z: 0, ox: 0, oz: 0,
+      slot, round:-1, temp: !!temp, color: team, look, hp: 100, max: 100, alive: true, x: 0, z: 0, ox: 0, oz: 0,
       fireT: Math.random() * 0.3, recoil: 0, mdx: 0.22, mdy: 1.62, mdz: -1.1, dieT: 0, hurtT: 0, shootT: 9, animT: Math.random() * 2, mx: 0, my: 1.6, mz: -1, pose: 'aim',
     }
   },
@@ -205,11 +207,19 @@ const Ents = {
       const mv = this._v.set(mz[0], mz[1], mz[2]).applyMatrix4(this._m2)
       s.mx = mv.x; s.my = mv.y; s.mz = mv.z
       if (aiming && s.hurtT <= 0) { s.mdx = mv.x - s.x; s.mdy = mv.y; s.mdz = mv.z - s.z }
-      // Ring.
+      // Warn only the gunners inside a strike lane, using their existing foot rings.
+      let danger=Infinity
+      if (Game.run?.ground && (Game.state==='play'||Game.state==='paused')) {
+        for(const a of Game.run.ground)if(Tactics.inLane(s,a))danger=Math.min(danger,a.start+a.delay-Game.t)
+      }
       const o = ri * 16
       ra[o] = 1; ra[o + 1] = 0; ra[o + 2] = 0; ra[o + 3] = 0; ra[o + 4] = 0; ra[o + 5] = 1; ra[o + 6] = 0; ra[o + 7] = 0
       ra[o + 8] = 0; ra[o + 9] = 0; ra[o + 10] = 1; ra[o + 11] = 0; ra[o + 12] = s.x; ra[o + 13] = 0.04; ra[o + 14] = s.z; ra[o + 15] = 1
-      _lc.set(s.color); col[ri * 3] = _lc.r; col[ri * 3 + 1] = _lc.g; col[ri * 3 + 2] = _lc.b
+      if(danger!==Infinity){
+        ra[o]=ra[o+10]=1.06+.10*Math.cos(danger*10)
+        _lc.set(danger<.6?0xfff1ab:0xffac28)
+      }else _lc.set(s.color)
+      col[ri * 3] = _lc.r; col[ri * 3 + 1] = _lc.g; col[ri * 3 + 2] = _lc.b
       ri++
     }
     this.sc.end()
@@ -269,7 +279,7 @@ const Ents = {
   placeCrate(c) {
     c.grp.position.set(c.x,0,c.z)
     c.grp.scale.set(1,1-c.fade,1)
-    c.mat.emissive.setRGB(c.flash*.12,c.flash*.03,0)
+    c.mat.emissive.setRGB(c.flash*.12+(c.gold?.28:0),c.flash*.03+(c.gold?.13:0),0)
   },
   removeCrate(c) {
     c.alive = false; this.scene.remove(c.grp); c.mat.dispose()
@@ -337,8 +347,8 @@ const Ents = {
     const b = this.boss
     if (b) {
       const fr = this.fr
-      const clip=b.dying?'death':b.state==='walk'?'zwalk':b.state==='throw'?'throw':'zscratch'
-      const time=b.dying || (b.state==='walk'?b.animT:b.actT)
+      const clip=b.dying?'death':b.intro>0 && b.state==='walk'?['zscratch','zidle','throw','zscratch','limp'][Game.L.site]:b.state==='walk'?'zwalk':b.state==='throw'?'throw':'zscratch'
+      const time=b.dying || (b.intro>0 && b.state==='walk'?(.8-b.intro)*1.5:b.state==='walk'?b.animT:b.actT)
       Chars.sample(clip,time,fr)
       // Crossfade the last visible pose into each action and finish before rock release.
       if(b.clip!==clip || time<b.previousTime){

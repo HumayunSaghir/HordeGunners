@@ -34,6 +34,11 @@ async function test(){
         Game.start(i+1)
         const r=Game.run
         Tactics.warn(r,i)
+        Game.draw(.016)
+        check(!Bridge.city.receiveShadow && Bridge.road.receiveShadow,'only deck receives squad shadows')
+        const scales=Ents.rings.instanceMatrix.array
+        check(Game.squad.filter(s=>s.alive).every((s,j)=>
+          (scales[j*16]!==1)===r.ground.some(a=>Math.abs(s.x-a.center)<a.width)),'threatened gunner rings')
         Game.t+=4
         Tactics.ground(r)
         check(r.hitsTaken>0 && !r.ground.length,'lane danger')
@@ -48,7 +53,9 @@ async function test(){
         Game.start(1+Math.floor(i/2))
         const r=Game.run
         Tactics.offer(r)
-        Tactics.choose(i%2)
+        check(r.options.length===3 && new Set(r.options).size===3,'distinct field choices')
+        r.options[0]=i
+        Tactics.choose(0)
         check(!r.options && [r.pierce,r.guard,r.hunter,Game.aliveCount()===10,r.rateMul>1.4,r.charge===100][i],'choice '+i)
       }
       Game.toMenu()

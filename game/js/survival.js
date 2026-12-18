@@ -19,6 +19,7 @@ const Survival={
   init(r,L){
     this.season()
     Object.assign(r,{endless:true,waves:0,elites:0,week:Save.d.week,callSign:Save.d.callSign})
+    r.taken=[];r.roll=U.rng(r.week*241);r.nextPick=32;r.ground=[]
     L.ev=[]
     L.dur=Infinity
     L.spdMul=1
@@ -153,7 +154,7 @@ const Survival={
     U.$('#formation').textContent=['Balanced · 3–4 across','Wide · 5 across','Compact · 2 across'][d.formation]+'  ›'
     U.$('#uniform').textContent=Tactics.uniforms[d.uniform][0]+'  ›'
     U.$('#uniform').style.borderLeft='9px solid #'+Tactics.uniforms[d.uniform][1].toString(16).padStart(6,'0')
-    U.$('#uniformInfo').textContent='Weekly Survival missions unlock uniforms · '+Tactics.uniforms.filter((_,i)=>!i||(d.colors&(1<<i))).length+'/5'
+    U.$('#uniformInfo').textContent='Weekly Survival and rifle mastery unlock uniforms · '+Tactics.uniforms.filter((_,i)=>!i||(d.colors&(1<<i))).length+'/6'
   },
   bind(on){
     on('#bSurvival',()=>this.lobby())
@@ -165,7 +166,7 @@ const Survival={
     for(const name of ['kit','formation','uniform'])on('#'+name,()=>{
       const d=Save.d
       if(name==='uniform'){
-        do{d.uniform=(d.uniform+1)%5}while(d.uniform && !(d.colors&(1<<d.uniform)))
+        do{d.uniform=(d.uniform+1)%Tactics.uniforms.length}while(d.uniform && !(d.colors&(1<<d.uniform)))
         if(!d.colors)UI.toast('Earn colors in weekly Survival missions')
       }else d[name]=(d[name]+1)%3
       Save.write()

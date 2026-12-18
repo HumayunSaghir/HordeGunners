@@ -49,7 +49,7 @@ const SAVE_DEFAULTS = {
   quality: -1,       // -1 = automatic, 0 low, 1 medium, 2 high
   tut: 0,            // tutorial steps already shown (bit flags)
   plays: 0,
-  scores:[],week:0,weekProgress:0,callSign:0,
+  medals:0,mastery:[],scores:[],week:0,weekProgress:0,callSign:0,
   kit:0, formation:0, uniform:0, colors:0,
   tours: '',
   stars: '',         // best stars per level, one digit (0-3) per level
@@ -61,20 +61,24 @@ const SAVE_DEFAULTS = {
 }
 const SAVE_LIMITS = {
   week:[0,1e6],weekProgress:[0,1e9],callSign:[0,3],
-  kit:[0,2],formation:[0,2],uniform:[0,4],colors:[0,31],
+  kit:[0,2],formation:[0,2],uniform:[0,5],colors:[0,63],medals:[0,31],
   jobDay:[0,1e7], jobCount:[0,1000], raidDay:[0,1e7], raidBest:[0,1e9],
   level: [1, 9999], best: [1, 9999], coins: [0, 1e12], squad: [1, 6], dmgLv: [0, 60], rateLv: [0, 40],
   weaponLv: [0, 19], streak: [0, 7], crates: [0, 1e12], bosses: [0, 1e12], aKill: [0, 99], aCrate: [0, 99], aBoss: [0, 99], aLevel: [0, 99], bestCombo: [0, 1e6], day: [0, 1e7], kills: [0, 1e12], music: [0, 1], sfx: [0, 1], quality: [-1, 2], tut: [0, 1e6], plays: [0, 1e9],
 }
 
 const Save = {
-  d: Object.assign({}, SAVE_DEFAULTS,{scores:[]}),
+  d: Object.assign({}, SAVE_DEFAULTS,{scores:[],mastery:Array(20).fill(0)}),
   // Copies the known fields of obj into the save, ignoring anything malformed.
   adopt(obj) {
     if (!obj || typeof obj !== 'object') return
     for (const k in SAVE_DEFAULTS) {
       if (!(k in obj)) continue
       const def = SAVE_DEFAULTS[k], v = obj[k]
+      if(k==='mastery'){
+        if(Array.isArray(v))this.d.mastery=Array.from({length:20},(_,i)=>Number.isSafeInteger(v[i])&&v[i]>=0?Math.min(1e9,v[i]):0)
+        continue
+      }
       if(k==='scores'){
         if(Array.isArray(v))this.d.scores=v.slice(0,5).filter(a=>a && Number.isSafeInteger(a.points) &&
           a.points>0 && a.points<1e12 && Number.isInteger(a.name) && a.name>=0 && a.name<4)
@@ -103,5 +107,5 @@ const Save = {
     Store.set(SAVE_KEY, j)
     if (typeof Portal !== 'undefined') Portal.persist(j)
   },
-  reset() { this.d = Object.assign({}, SAVE_DEFAULTS,{scores:[]}); this.write() },
+  reset() { this.d = Object.assign({}, SAVE_DEFAULTS,{scores:[],mastery:Array(20).fill(0)}); this.write() },
 }

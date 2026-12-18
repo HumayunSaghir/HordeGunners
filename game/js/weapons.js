@@ -28,7 +28,10 @@ const WEAPONS = [
 ].map(([name,gun,rate,dmg,spread,speed,pierce,pitch],i)=>({
   name,gun,rate,dmg,spread,speed,pierce,pitch,n:1,shell:1,
   snd:[1,2,5,8,11,13,15,18].includes(i)?'ak47':'m4',
-  life:(30+i*.5)/speed,knock:.10+dmg*.055,recoil:.31+dmg*.15,
+  // Four-round patterns average one interval so the listed sustained DPS is preserved.
+  cycle:rate<.09?[.86,.94,1,1.2]:dmg>=1.6?[1.12,.92,1.04,.92]:spread<.031?[.8,1.2,.8,1.2]:[1,1,1,1],
+  tone:Math.round(115+speed*.95-dmg*19+i%4*9),
+  life:(30+i*.5)/speed,knock:.10+dmg*.055,recoil:.22+dmg*.17+rate*1.1,
   color:pierce?0xffedaa:0xffc451,len:1.7+speed*.007
 }))
 const LAST_WEAPON = WEAPONS.length - 1
@@ -91,8 +94,10 @@ const Bullets = {
     // Correct small lateral errors at short range, keeping lane choice manual.
     let aim = 0, nearest = 16
     for (const z of Ents.live) {
-      const dz = mz - z.z, dx = z.x - mx
-      if (dz > 0 && dz < nearest && Math.abs(dx) < (Game.run.raid ? .88 : Game.run.assist)) {
+      const dz = mz - z.z
+      if(dz<=0||dz>=nearest)continue
+      const dx = z.x - mx
+      if (Math.abs(dx) < (Game.run.raid ? .88 : Game.run.assist)) {
         nearest = dz
         aim = U.clamp(Math.atan2(dx,dz), -.18, .18)
       }
@@ -101,8 +106,8 @@ const Bullets = {
     if(Game.run.supply && !Game.run.railLock && Game.squadX < -3.2 && mx < -3.5)
       aim=Math.atan2(-5.84-mx,mz+4.77)
     const a = (Game.squadX>2.65 && Ents.crates.length ? 0 : aim) + U.rand(-W.spread,W.spread)*(Game.run.spread||1)
-    this.spawn(mx,my,mz,Math.sin(a)*W.speed,-Math.cos(a)*W.speed,W.life,W.dmg*dmgMul,
-      W.pierce + (Game.run.pierce||0) + (Game.run.raid || !Game.run.boost ? 0 : 1),wi,0)
+    this.spawn(mx,my,mz,Math.sin(a)*W.speed,-Math.cos(a)*W.speed,W.life,W.dmg*dmgMul*(1+.025*(Game.run.ranks?.[wi]||0)),
+      Math.min(3,W.pierce + (Game.run.pierce||0) + (Game.run.raid || !Game.run.boost ? 0 : 1)),wi,0)
     FX.muzzle(mx, my, mz, wi); if (W.shell) FX.shell(s.x - 0.25, my - 0.15, s.z - 0.4, W.shell)
     s.recoil = W.recoil; s.shootT = 0
   },
@@ -165,13 +170,14 @@ const Bullets = {
           const cell = Grid.cells[c], cn = Grid.counts[c]
           for (let j = 0; j < cn; j++) {
             const zb = cell[j]
-            if (!zb.alive || this.seen(i, zb.id)) continue
+            if (!zb.alive || Math.abs(zb.x-x1)>zb.r+Math.abs(x1-x0) || this.seen(i, zb.id)) continue
             const t = segHit(x0, z0, x1, z1, zb.x, zb.z, zb.r)
             if (t >= 0 && t < bt) { bt = t; best = zb }
           }
         }
         if (!best) break
-        G.hitZombie(best, B.dmg[i], WEAPONS[B.w[i]].knock, B.w[i])
+        const dmg=Ops.bullet(G.run,best,x0+(x1-x0)*bt,B.dmg[i])
+        G.hitZombie(best, dmg, WEAPONS[B.w[i]].knock, B.w[i])
         if (B.pierce[i] > 0) { B.pierce[i]--; this.remember(i, best.id) }
         else { dead = true; break }
       }

@@ -36,6 +36,7 @@ const Infected = {
               }
               float variation=fract(iFx.w*.38);
               vColor.rgb*=mix(vec3(.64,.72,.78),vec3(1.09,.89,.81),variation);
+              vColor.rgb*=mix(vec3(.69,.85,.92),vec3(1.19,.96,.8),fract(iFx.w))*mix(1.,.84,step(1.46,position.y));
               vColor.rgb*=.67+.33*smoothstep(0.,.84,position.y);
               vColor.rgb=mix(vColor.rgb,vec3(.18,.014,.008),.55*iFx.y*max(0.,sin(position.y*28.+position.x*23.+iFx.w)));
             `)
@@ -139,8 +140,8 @@ const Infected = {
       const near=z.model===4||(z.type===2 && (z.scale>3||(!lean && z.z>-12)))||(!z.guard&&z.dying<1.4&&z.z>(lean?-5:-8)&&(ents.q>0 || Save.d.quality<0))
       const attacking=z.state==='attack'
       const clip=z.dying?'death':z.wind>0?(z.variant===2||z.variant===3?'throw':'zidle'):z.guard?'zidle':attacking?'zscratch':z.limp?'limp':ZTYPES[z.type].anim
-      const t=z.dying || (z.wind>0 ? z.castTime : attacking?z.atkT:z.animT)
-      if(z.variant<0 && (z.type===0 || (lean && z.z<-21 && z.type!==2)) && !z.dying && !attacking && !z.guard && z.z<cutoff && (!z.flash || lean)){
+      const t=z.dying*(.86+.28*(z.look.seed%1)) || (z.wind>0 ? z.castTime : attacking?z.atkT:z.animT)
+      if(!z.armored && z.variant<0 && (z.type===0 || (lean && z.z<-21 && z.type!==2)) && !z.dying && !attacking && !z.guard && z.z<cutoff && (!z.flash || lean)){
         const a=this.rear.instanceMatrix.array,o=rearCount*16
         a[o]=a[o+5]=a[o+10]=z.scale/1.27
         a[o+12]=z.x;a[o+13]=.91*z.scale;a[o+14]=z.z
@@ -159,7 +160,7 @@ const Infected = {
         fr[1]=fr[fr[2]>.5?1:0];fr[0]=z.prevFrame;fr[2]=mix*mix*(3-2*mix)
       }
       z.frame=fr[fr[2]>.5?1:0]
-      this.groups[name+(near?'near':'far')].push(z.x,z.y,z.z,z.yaw,z.scale,z.sx,fr,z.look,z.flash*4,z.variant<0?0:z.wind>0?2.5:1)
+      this.groups[name+(near?'near':'far')].push(z.x,z.y,z.z,z.yaw,z.scale,z.sx,fr,z.look,z.flash*4,z.armored?1.6:z.variant<0?0:z.wind>0?2.5:1)
       if(!z.dying)ents.addShadow(z.x,z.z,z.scale*(z.type===2?.87:1.06))
     }
     this.rear.count=rearCount
@@ -220,14 +221,22 @@ const Bridge = {
     const road=this.road=new T.Mesh(new T.BoxGeometry(14,1,140),new T.MeshLambertMaterial({map:tex}))
     road.position.set(0,-.5,-55);road.receiveShadow=true;scene.add(road)
     const skyline=[]
+    this.spans=[]
     for(const s of [-1,1]){
       box(6.94*s,.18,-55,.26,.36,140,0x786e69)
       for(let i=0;i<55;i++)box(6.94*s,.55,10-i*2.45,.1,.98,.12,0x48484a)
       for(const h of [.55,.96])box(6.94*s,h,-55,.1,.1,140,0x575859)
       for(let i=0;i<12;i++){
         const z=-3-i*14
+        const first=parts.length
         box(7.55*s,-.6,z,1.25,.2,7,0x434952)
         for(let j=0;j<13;j++)box(s*7.55,-.44,z-3+j*.5,1.2,.15,.14,0x85898a)
+        if(s===1 && i<2){
+          const span=mesh(parts.splice(first))
+          span.geometry.translate(-7.55,.6,-z)
+          span.position.set(7.55,-.6,z)
+          this.spans.push(span)
+        }
       }
       const start=parts.length
       for(let i=0;i<36;i++){
@@ -248,6 +257,8 @@ const Bridge = {
     box(0,-38,-45,310,1,280,0x437b92)
     skyline.push(parts.pop())
     this.city=mesh(skyline)
+    // The distant buildings sit below the deck, beyond the playable shadow plane.
+    this.city.receiveShadow=false
     for(const s of [-1,1]){
       box(6.7*s,8,-48,1.2,19,2.4,0xac3e31)
       for(let j=0;j<8;j++)box(s*6.7,8-j,-48+j*4,.1,16-j*2,.1,0x713e36)

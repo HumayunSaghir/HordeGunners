@@ -83,11 +83,10 @@ const UI = {
     this._v = new T.Vector3()
     this.cv = U.$('#hud2d'); this.g = this.cv.getContext('2d')
     for (let i = 0; i < 70; i++) this.floats.push({ on: false })
-    for (const c of U.$$('canvas.uicon')) Icons.draw(c.getContext('2d'), c.dataset.icon, c.width)
     const on = (id, f) => U.$(id).addEventListener('click', e => { Sound.unlock(); Sound.click(); f(e) })
     document.querySelectorAll('#fieldPick button').forEach((b,i)=>b.onclick=()=>Tactics.choose(i))
     window.addEventListener('keydown',e=>{
-      if(!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && (e.code==='Digit1'||e.code==='Digit2'))Tactics.choose(e.code==='Digit1'?0:1)
+      if(!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && (e.code==='Digit1'||e.code==='Digit2'||e.code==='Digit3'))Tactics.choose(Number(e.code.slice(-1))-1)
     })
     Survival.bind(on)
     on('#bPlay', () => Game.start())
@@ -113,6 +112,8 @@ const UI = {
     on('#bMissions', () => this.showMissions())
     on('#bDaily', () => this.showDaily())
     on('#dClose', () => this.showMenu())
+    on('#toRecords',()=>Ops.records())
+    on('#recordsBack',()=>this.showMissions())
     on('#msBack', () => this.showMenu())
     on('#dClaim', () => {
       const c = Game.claimDaily()
@@ -162,10 +163,17 @@ const UI = {
 
   // ---------- screens ----------
   hideAll() {
-    for (const id of ['menu','survival','standings','gear', 'route', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
+    for (const id of ['menu','records','survival','standings','gear', 'route', 'raid', 'hangar', 'pause', 'settings', 'credits', 'dead', 'results', 'daily', 'missions']) U.$('#' + id).hidden = true
     this.current = null
   },
   show(id) { this.hideAll(); U.$('#' + id).hidden = false; this.current = id },
+  back() {
+    const id={records:'recordsBack',route:'routeBack',raid:'raidBack',missions:'msBack',daily:'dClose',credits:'cBack',
+      settings:'sBack',hangar:'gBack',gear:'closeGear',survival:'backSurvival'}[this.current]
+    if(!id)return false
+    U.$('#'+id).click()
+    return true
+  },
   showMenu(first) {
     if (Game.state !== 'menu') { Game.toMenu(); return }
     this.show('menu')
@@ -173,10 +181,13 @@ const UI = {
     U.$('#msBadge').hidden = !Game.milestonesReady()
     U.$('#hud').hidden = true; this.clearHud()
     const d = Save.d
-    U.$('#menu .kicker').textContent=Campaign.site(d.level).name+'  /  Tour '+Math.ceil(d.level/5)
-    U.$('#mLevel').textContent = d.level
+    U.$('#menu .kicker').textContent='Tour '+String(Math.ceil(d.level/5)).padStart(2,'0')
+    U.$('#mSite').textContent=Campaign.site(d.level).name
+    U.$('#mLevel').textContent=String(d.level).padStart(2,'0')
+    const current=(d.level-1)%5
+    U.$$('.sectorTrack i').forEach((el,i)=>el.className=i<current?'done':i===current?'current':'')
     U.$('#mCoins').textContent = U.fmt(d.coins)
-    U.$('#mSub').textContent = 'Squad ' + Math.min(13,d.squad+7) + ' · ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free gunner' : '')
+    U.$('#mSub').textContent = Math.min(13,d.squad+7) + ' gunners  /  ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free gunner' : '')
     U.$('#upBadge').hidden = !Game.canAffordAny()
   },
   dailyBrief(){
@@ -265,10 +276,16 @@ const UI = {
   syncSound() {
     const b = U.$('#sSound'); if (!b) return
     const on = Save.d.sound && !Sound.platformMute
-    b.textContent = on ? 'ON' : 'OFF'; b.classList.toggle('off', !on)
+    b.textContent = on ? 'ON' : 'OFF'; b.classList.toggle('off', !on); b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on))
     U.$('#sNote').textContent = Sound.platformMute ? 'Sound is muted by the website settings.' : ''
   },
-  syncQuality() { for (const b of U.$$('#sQuality button')) b.classList.toggle('on', +b.dataset.q === Save.d.quality) },
+  syncQuality() {
+    for (const b of U.$$('#sQuality button')) {
+      const selected=+b.dataset.q === Save.d.quality
+      b.classList.toggle('on',selected)
+      b.setAttribute('aria-pressed', String(selected))
+    }
+  },
   showHangar(from) {
     this._hangarFrom = from
     this.show('hangar')
@@ -278,15 +295,17 @@ const UI = {
   refreshHangar() {
     const d = Save.d, set = (id, cost, max) => {
       const b = U.$(id)
+      const name=b.closest('.urow').querySelector('.uinfo b').textContent
+      b.setAttribute('aria-label',name+(max?' at maximum':', '+U.fmt(cost)+' coins'))
       if (max) { b.disabled = true; b.innerHTML = 'MAX'; return }
       b.disabled = d.coins < cost; b.innerHTML = '<i class="coin"></i><span>' + U.fmt(cost) + '</span>'
     }
     U.$('#gCoins').textContent = U.fmt(d.coins)
-    U.$('#uRecruitInfo').textContent = 'Squad ' + Math.min(13,d.squad+7) + ' / 13' + (Game.bonusRecruit ? ' · +1 free next level' : '')
+    U.$('#uRecruitInfo').textContent = d.squad>=6 ? '13 gunners · Max' : (d.squad+7)+' → '+(d.squad+8)+' gunners' + (Game.bonusRecruit ? ' · +1 free next level' : '')
     set('#buyRecruit', ECON.recruit[d.squad], d.squad >= 6)
-    U.$('#uDmgInfo').textContent = 'Level ' + d.dmgLv + ' · +' + Math.round(d.dmgLv * 15) + '% damage'
+    U.$('#uDmgInfo').textContent = '+' + d.dmgLv*15 + '%' + (d.dmgLv<ECON.DMG_MAX ? ' → +'+(d.dmgLv+1)*15+'%' : ' · Max')
     set('#buyDmg', ECON.dmgCost(d.dmgLv), d.dmgLv >= ECON.DMG_MAX)
-    U.$('#uRateInfo').textContent = 'Level ' + d.rateLv + ' · +' + Math.round(d.rateLv * 10) + '% fire rate'
+    U.$('#uRateInfo').textContent = '+' + d.rateLv*10 + '%' + (d.rateLv<ECON.RATE_MAX ? ' → +'+(d.rateLv+1)*10+'%' : ' · Max')
     set('#buyRate', ECON.rateCost(d.rateLv), d.rateLv >= ECON.RATE_MAX)
     U.$('#uWpnInfo').textContent = WEAPONS[d.weaponLv].name + (d.weaponLv < LAST_WEAPON ? ' → ' + WEAPONS[d.weaponLv + 1].name : '')
     set('#buyWpn', d.weaponLv < LAST_WEAPON ? ECON.weaponCost[d.weaponLv + 1] : 0, d.weaponLv >= LAST_WEAPON)
@@ -296,7 +315,7 @@ const UI = {
     ad.hidden = !Portal.rewardedAvailable || !!Game.bonusRecruit || Save.d.squad + 7 >= MAX_SQUAD
   },
   buy(kind) {
-    if (Game.buy(kind)) { this.refreshHangar(); this.toast('Upgraded!') }
+    if (Game.buy(kind)) { this.refreshHangar(); this.toast({recruit:'Gunner recruited',dmg:'Damage +15%',rate:'Fire rate +10%',weapon:WEAPONS[Save.d.weaponLv].name+' equipped'}[kind]) }
     else this.toast('Not enough coins yet')
   },
   showDead() {
@@ -313,7 +332,7 @@ const UI = {
       const dest=run.won?Save.d.level:run.n,site=Campaign.site(dest)
       const perk=Campaign.perks.find(([goal])=>goal>Campaign.stars())
       const progress=run.unlock?'Unlocked · '+run.unlock:perk?'★ '+Campaign.stars()+'/'+perk[0]+' · '+perk[1]:'All perks active'
-      info.innerHTML=(run.tourPrize?'<b>Tour reward · '+run.tourPrize+'</b>':'')+'<b>'+(run.won?'Next · ':'')+site.name+' · '+site.hint+'</b>'+progress+
+      info.innerHTML=(run.awards?'<b>'+run.awards+'</b>':'')+(run.tourPrize?'<b>Tour reward · '+run.tourPrize+'</b>':'')+'<b>'+(run.won?'Next · ':'')+site.name+' · '+site.hint+'</b>'+progress+
         '<small>'+(run.jobPaid?'Daily bonus · +150 coins banked':this.dailyBrief())+'</small>'
     }
     U.$('#rPair').hidden = !!run.raid
@@ -328,7 +347,7 @@ const UI = {
       U.$('#rNext').textContent='REPLAY RAID'
       return
     }
-    U.$('#rTitle').textContent = won ? 'LEVEL ' + run.n + ' CLEARED!' : 'SQUAD DOWN'
+    U.$('#rTitle').textContent = won ? 'Sector ' + run.n + ' cleared' : 'SQUAD DOWN'
     U.$('#rTitle').classList.toggle('red', !won)
     const lines = [['Zombies defeated', run.kills], ['Coins from kills', '+' + run.coins]]
     if (won) lines.push(['Boss + level bonus', '+' + U.fmt(run.bonus)])
@@ -352,8 +371,8 @@ const UI = {
     const dbl = U.$('#rDouble')
     dbl.hidden = !Portal.rewardedAvailable || run.total <= 0 || run.doubled; dbl.disabled = false
     U.$('#rPair').classList.toggle('single', dbl.hidden)
-    U.$('#rNext').textContent = won ? 'NEXT LEVEL ▶' : 'TRY AGAIN'
-    U.$('#rUpg').innerHTML = 'Upgrades' + (Game.canAffordAny() ? ' <i class="badge" style="position:static;display:inline-block">!</i>' : '')
+    U.$('#rNext').textContent = won ? 'NEXT SECTOR' : 'TRY AGAIN'
+    U.$('#rUpg').innerHTML = 'Upgrades' + (Game.canAffordAny() ? ' <i class="badge" style="position:static;display:inline-block"></i>' : '')
   },
   // Hide rewarded buttons the moment ads become unavailable.
   refreshAds() {
@@ -421,8 +440,14 @@ const UI = {
     g.setTransform(this.pr, 0, 0, this.pr, 0, 0)
     const cam = G.cam, s = this.s, run = G.run
     Tactics.draw(g,cam,run)
+    if(run.shieldUntil>G.t){
+      g.save();g.fillStyle='#a9ffff';g.font='bold 13px Arial';g.textAlign='center'
+      g.shadowColor='black';g.shadowBlur=4
+      g.fillText('SHIELD  '+(run.shieldUntil-G.t).toFixed(1)+'s',this.w*.5,this.h*.81)
+      g.restore()
+    }
     const pct = Math.floor(run.charge), surge = U.$('#surge')
-    const label = run.boost ? '×1.85  ' + run.boost.toFixed(1) + 's' : pct < 100 ? pct + '%' : Input.touchUI ? 'TAP · RAPID FIRE' : 'SPACE · RAPID FIRE'
+    const label = run.doubleUntil>G.t ? '×2  '+(run.doubleUntil-G.t).toFixed(1)+'s' : run.boost ? '×1.85  ' + run.boost.toFixed(1) + 's' : pct < 100 ? pct + '%' : Input.touchUI ? 'TAP · RAPID FIRE' : 'SPACE · RAPID FIRE'
     if (surge.lastElementChild.textContent !== label) {
       surge.lastElementChild.textContent = label
       surge.style.setProperty('--charge', pct+'%')
@@ -450,7 +475,7 @@ const UI = {
     const points = run.endless ? Survival.score() : run.raid ? G.raidScore() : run.coins
     if (points !== this._lastCoins) {
       this._lastCoins = points
-      U.$('#hCoins').previousElementSibling.hidden = run.raid
+      U.$('#hCoins').previousElementSibling.hidden = run.raid || run.endless
       U.$('#hCoins').textContent = U.fmt(points)+(run.raid?' PT':'')
     }
     const prog = run.endless ? Math.min(1,(run.kills-run.waveKills)/run.waveSize) : run.raid ? Math.min(1,G.t/G.L.dur) : 1-run.remaining/G.L.total
@@ -525,7 +550,12 @@ const UI = {
       g.save();g.translate(this._v.x,this._v.y)
       g.shadowColor='#784bff';g.shadowBlur=15
       g.fillStyle='#713df4cc';g.fillRect(-radius*.86,0,radius*1.72,radius*.32)
-      if(c.reward==='grenade'){
+      if(c.rescue || c.gold){
+        g.fillStyle='#071521';g.fillRect(-radius,-radius*.38,2*radius,radius*.72)
+        g.shadowBlur=0;g.fillStyle=c.gold?'#ffda78':'#93ffeb'
+        g.font='bold '+Math.max(12,radius*.4)+'px Arial'
+        g.fillText(c.rescue?'RESCUE':'+100',0,0,radius*1.9)
+      }else if(c.reward==='grenade'){
         g.rotate(-.5)
         g.scale(radius/50,radius/50)
         const metal=g.createLinearGradient(0,-10,0,10)

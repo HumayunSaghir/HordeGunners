@@ -166,7 +166,7 @@ const Sound = {
 
   // ---- gunshots: the recorded sound of each gun ----
   // key = weapon sound key, n = gunners firing in this step, x = squad position for panning.
-  shot(key, n, x, pitch=1) {
+  shot(key, n, x, pitch=1, tone=180) {
     const list = this.shots[key]
     const gap = .05
     if (!this.ok('shot' + key, gap)) return
@@ -175,15 +175,15 @@ const Sound = {
     const active = this.voices[key] || 0
     if (list && list.length && active < 7) {
       const e = list[Math.floor(Math.random() * list.length)]
-      const rate = pitch * U.rand(0.95, 1.05)
+      const rate = pitch * U.rand(.975,1.025)
       const src = this.sample(e, t, v * 0.61, rate, x ? U.clamp(x / 9, -0.5, 0.5) : 0, pitch<.95?.42:.30)
       this.voices[key] = active + 1
       src.onended = () => { this.voices[key]-- }
       // Body, delayed bolt action and a short open-air reflection.
       const heavy=pitch<.95
       if(this.ok('report',heavy?.13:.085)){
-        this.tone(t,'sine',heavy?146:198,heavy?38:68,heavy?.22:.106,v*(heavy?.39:.22))
-        this.noiseHit(t+.031,.043,'highpass',3650,.9,.073,2200)
+        this.tone(t,'sine',tone,heavy?38:68,heavy?.22:.106,v*(heavy?.39:.22))
+        this.noiseHit(t+.031,.043,'highpass',tone*20,.9,.073,2200)
         this.noiseHit(t+.104,.27,'bandpass',1180,.76,.085,395,this.verbSend)
       }
     } else if (!list || !list.length) {

@@ -91,15 +91,18 @@ const Districts = {
       this.weather=new T.Points(geo,mat)
       scene.add(this.weather)
     }
-    this.weather.visible=i>=2
-    this.weather.material.color.setHex(i===3?0xff9c39:i===4?0x84dfff:0xffffff)
+    this.weather.visible=i!==0
+    this.weather.material.color.setHex(i===3?0xff9c39:i===4?0x84dfff:i===1?0xbad5e4:0xffffff)
     this.weather.material.size=i===2 ? .105 : .068
   },
   update(time){
     if(!this.weather?.visible)return
     const i=this.active
     // The vertex shader wraps each flake, spark or raindrop independently.
-    this.weather.position.x=Math.sin(time*.8)*1.2
+    const gust=Math.sin(time*.57+i)
+    this.weather.position.x=Math.sin(time*.8)*1.2+gust*.5
+    this.weather.material.opacity=.56+.2*gust
+    World.key.intensity+=gust*.14
     this.weather.material.userData.travel.value=time*(i===3?2:i===2?-1.85:-9)
   },
   build(i,scene){
