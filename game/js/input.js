@@ -58,12 +58,17 @@ const Input = {
     stage.addEventListener('pointercancel', end)
 
     // Never scroll or zoom the host page.
-    window.addEventListener('wheel', e => e.preventDefault(), { passive: false })
+    // Mouse wheel and finger scrolling work only inside windows and lists that really scroll.
+    const scrolls = el => {
+      for (; el && el !== document.body; el = el.parentElement) {
+        if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return true
+      }
+      return false
+    }
+    window.addEventListener('wheel', e => { if (e.ctrlKey || !scrolls(e.target)) e.preventDefault() }, { passive: false })
     document.addEventListener('touchmove', e => {
       if (e.touches.length > 1) { e.preventDefault(); return }
-      // Allow finger scrolling only inside lists that really scroll.
-      const sc = e.target.closest && e.target.closest('.scroll,.panel')
-      if (!sc || sc.scrollHeight <= sc.clientHeight) e.preventDefault()
+      if (!scrolls(e.target)) e.preventDefault()
     }, { passive: false })
     for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false })
     document.addEventListener('contextmenu', e => e.preventDefault())
