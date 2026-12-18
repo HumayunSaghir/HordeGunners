@@ -411,7 +411,7 @@ const Game = {
     UI.showHud(this.L)
     if(this.run.op)UI.banner(this.run.op.name.toUpperCase(),'#a9f3ff',1)
     else if(endless)UI.banner('SURVIVAL','#ffd69b',1.2)
-    else if(raid) UI.banner('45 SECOND RAID', '#ffffff', 1.3)
+    else if(raid) UI.banner('45 SECOND BATTLE', '#ffffff', 1.3)
     else if(n>1) UI.banner(Campaign.site(n).name.toUpperCase(),Campaign.site(n).accent,1.35)
     Sound.setMusic('play')
     Portal.gameplay(true)
@@ -542,21 +542,22 @@ const Game = {
     // Put the whole finite formation on the bridge. The rear ranks use the same
     // simulation as the front ranks, so there is no scenery crowd to fade out.
     const total=Math.min(Ents.zMax,300+20*(n-1))
-    const rows=total/10, site=(n-1)%Campaign.sites.length
+    // Nine abreast with loose, uneven ranks so every body reads on its own.
+    const per=9, rows=Math.ceil(total/per), site=(n-1)%Campaign.sites.length
     // Different front lines create gaps to exploit without adding extra enemies.
     const depth=[j=>0,j=>j<5?0:3,j=>Math.abs(4.5-j)*.85,
       j=>j>=3 && j<=6?3.5:0,j=>j%3===1?0:2.4][site]
     const flanks=[.37,.72].map((fraction,i)=>({
       row:Math.floor(rows*(i ? .87 : .51)),side:r()<.5?-1:1,at:dur*fraction
     }))
-    for(let row=0;row<rows;row++)for(let j=0;j<10;j++){
-      const flank=flanks.find(f=>row>=f.row && row<f.row+Math.min(5,1+n) && j===(f.side<0?0:9))
+    for(let row=0;row<rows;row++)for(let j=0;j<per && row*per+j<total;j++){
+      const flank=flanks.find(f=>row>=f.row && row<f.row+Math.min(5,1+n) && j===(f.side<0?0:per-1))
       const runner=!flank && row>=15 && r()<Math.min(.25,.04*n)
       // One specialist every few ranks, with a new lane sequence each tour.
       const special=row%(n>5?3:4)===1 && j===1+(row*3+n)%7
       const heavy=!special && site===3 && row%9===5 && j===(row%2?2:6)
-      ev.push({t:0,k:'z',special,type:heavy?2:0,x:-3.91+j*.91+R(-.25,.25),
-        z:-10.2-row*1.25+R(-.46,.46)-(j>=7?2.15:0)-depth(j),
+      ev.push({t:0,k:'z',special,type:heavy?2:0,x:-3.78+j*.945+R(-.34,.34),
+        z:-10.2-row*1.42+R(-.62,.62)-(j>=7?2.15:0)-depth(j*10/per),
         rushAt:flank?flank.at+(row-flank.row)*.42:runner?R(4,dur*.64):0,
         rushSide:flank?.side, rushType:flank && n>4?3:1})
     }
@@ -580,7 +581,7 @@ const Game = {
     const next=gun<LAST_WEAPON?Math.max(2,gun+1):null
     const supplies=[
       next ? {name:WEAPONS[next].name, gun:next, hits:next===2?20:35+(next-3)*4} : {name:'Power +15%',icon:'damage',hits:48},
-      this.aliveCount()<MAX_SQUAD ? {name:'+2 Gunners',icon:'shooter',hits:30} : {name:'Heal',icon:'heal',hits:30},
+      this.aliveCount()<MAX_SQUAD ? {name:'+2 Soldiers',icon:'shooter',hits:30} : {name:'Heal',icon:'heal',hits:30},
       {name:'Rate +10%',icon:'rate',hits:40},
       {name:'Medkit',icon:'heal',hits:24}
     ]
@@ -636,7 +637,7 @@ const Game = {
       }
       Ents.boss.burst=0;r.coins+=5;Sound.plate()
     }
-    UI.banner(counter?'COUNTER  +5':'OVERDRIVE', '#99f6ff', .85)
+    UI.banner(counter?'BLOCKED  +5':'BOOST', '#99f6ff', .85)
     for (const s of this.squad) if (s.alive) s.fireT = 0
   },
 
@@ -704,7 +705,7 @@ const Game = {
       Sound.rack()
       if (!UI.hintText && !run.taught && (run.raid || run.n <= 2)) {
         run.taught = true
-        UI.hint(Input.touchUI ? 'Tap Overdrive for rapid fire' : 'Space for rapid fire', false, 2.5)
+        UI.hint(Input.touchUI ? 'Tap Boost for rapid fire' : 'Space for rapid fire', false, 2.5)
       }
     }
     const W = WEAPONS[run.wpn], interval = W.rate / run.rateMul / (run.doubleUntil>this.t ? 2 : run.boost ? 1.85 : 1)
@@ -998,7 +999,7 @@ const Game = {
       if(run.supply?.gun<=run.wpn)this.nextSupply()
     } else if (rw === 'rate') { run.rateMul *= 1.2; text = 'FIRE RATE +20%' }
     else if (rw === 'damage') { run.dmgMul *= 1.25; text = 'DAMAGE +25%' }
-    else if (rw === 'shooter') { text = this.addTemp(1) ? '+1 GUNNER' : 'SQUAD FULL: HEALED'; if (text[0] === 'S') this.healAll() }
+    else if (rw === 'shooter') { text = this.addTemp(1) ? '+1 SOLDIER' : 'SQUAD FULL: HEALED'; if (text[0] === 'S') this.healAll() }
     else if (rw === 'heal') { this.healAll(); text = 'SQUAD HEALED' }
     else if (rw === 'grenade') { this.grenade(c.x,c.z-2.9,run.raid?5.5:this.L.site===3?13:10) }
     if(text)UI.banner(text, REWARDS[rw].color)
@@ -1067,7 +1068,7 @@ const Game = {
           if (hf.opt.kind === 'add') {
             const k = this.addTemp(hf.opt.v)
             Sound.gate(); Sound.pickup()
-            UI.banner(k ? '+' + k + (k > 1 ? ' GUNNERS' : ' GUNNER') : 'SQUAD FULL', '#16c98a')
+            UI.banner(k ? '+' + k + (k > 1 ? ' SOLDIERS' : ' SOLDIER') : 'SQUAD FULL', '#16c98a')
           } else Sound.gate()
           hf.used = true; hf.panel.material.opacity = 0.3
         }
@@ -1130,7 +1131,7 @@ const Game = {
       b.strafe*=-1
       b.plate=0
       FX.debris(b.x,4,b.z,16,[0xbb9458,0x47413a],5,.2)
-      UI.banner('EXPOSED','#ffbc69',.75)
+      UI.banner('ARMOR GONE','#ffbc69',.75)
     }
     // Give a stationary squad a full warning and an alternate defense.
     if(Math.abs(this.squadX-b.lastLane)>1){
@@ -1138,7 +1139,7 @@ const Game = {
     }else if((b.still+=h)>3.6 && !Ents.rocks.length){
       b.still=0
       Encounters.shot(b.x,4,b.z,this.squadX,0,1.95,'anchor',2.5,32)
-      UI.hint('Move sideways or counter with Overdrive',false,1.65)
+      UI.hint('Move sideways or counter with Boost',false,1.65)
       Sound.signal(this.squadX>0?-1:1)
     }
     Encounters.follow(b,h)
@@ -1155,7 +1156,7 @@ const Game = {
       b.stage=3
       b.enraged = true
       b.throwT = Math.min(b.throwT,.45)
-      UI.banner('FRENZY', '#ff643c', .65)
+      UI.banner('BOSS RAGE', '#ff643c', .65)
       Sound.roar()
       World.flash = 2
     }
@@ -1219,7 +1220,7 @@ const Game = {
       FX.coins(b.x, 4, b.z, 30); Sound.coin()
       World.blood(b.x, b.z + 1, 5)
       UI.bossBar(true, 0, b.name)
-      UI.banner(this.run.lastStand?'LAST STAND WON':this.run.boost?'OVERDRIVE FINISH':'BOSS DEFEATED', '#ffd23a', 1.5)
+      UI.banner(this.run.lastStand?'LAST STAND WON':this.run.boost?'BOOST FINISH':'BOSS DEFEATED', '#ffd23a', 1.5)
       Portal.happy()
       for (const r of Ents.rocks.slice()) Ents.removeRock(r)
       for (const s of this.squad) if (s.alive) s.pose = 'idle'

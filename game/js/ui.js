@@ -144,7 +144,7 @@ const UI = {
     on('#buyDmg', () => this.buy('dmg'))
     on('#buyRate', () => this.buy('rate'))
     on('#buyWpn', () => this.buy('weapon'))
-    on('#adRecruit', async () => { if (await Game.freeRecruit()) { this.toast('A free gunner joins your next level!'); this.refreshHangar() } })
+    on('#adRecruit', async () => { if (await Game.freeRecruit()) { this.toast('A free soldier joins your next level!'); this.refreshHangar() } })
     on('#dRevive', () => { this.hideAll(); Game.revive() })
     on('#dGiveUp', () => { this.hideAll(); Game.giveUp() })
     on('#rDouble', async () => {
@@ -188,20 +188,20 @@ const UI = {
     U.$('#msBadge').hidden = !Game.milestonesReady()
     U.$('#hud').hidden = true; this.clearHud()
     const d = Save.d
-    U.$('#menu .kicker').textContent='Tour '+String(Math.ceil(d.level/5)).padStart(2,'0')
+    U.$('#menu .kicker').textContent='World '+String(Math.ceil(d.level/5)).padStart(2,'0')
     U.$('#mSite').textContent=Campaign.site(d.level).name
     U.$('#mLevel').textContent=String(d.level).padStart(2,'0')
     const current=(d.level-1)%5
     U.$$('.sectorTrack i').forEach((el,i)=>el.className=i<current?'done':i===current?'current':'')
     U.$('#mCoins').textContent = U.fmt(d.coins)
-    U.$('#mSub').textContent = Math.min(13,d.squad+7) + ' gunners  /  ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free gunner' : '')
+    U.$('#mSub').textContent = Math.min(13,d.squad+7) + ' soldiers  /  ' + WEAPONS[d.weaponLv].name + (Game.bonusRecruit ? ' · +1 free soldier' : '')
     U.$('#upBadge').hidden = !Game.canAffordAny()
     this.gateMenu()
     U.$('#bChest').hidden = !Game.chestReady()
   },
   // Features open one at a time as the campaign advances, so a new player sees one clear choice.
-  unlocks: [['#bHangar','Upgrades',2],['#bDaily','Daily gift',2],['#bMissions','Missions',3],['#bRoute','Route',4],
-    ['#bField','Field ops',6],['#bRaid','Daily raid',8],['#bSurvival','Survival',11]],
+  unlocks: [['#bHangar','Upgrades',2],['#bDaily','Daily gift',2],['#bMissions','Goals',3],['#bRoute','Map',4],
+    ['#bField','Missions',6],['#bRaid','Daily battle',8],['#bSurvival','Survival',11]],
   gateMenu() {
     const d = Save.d
     let next = null
@@ -216,7 +216,7 @@ const UI = {
       box.hidden = !n
       box.style.gridTemplateColumns = 'repeat(' + Math.max(1, n) + ',1fr)'
     }
-    U.$('#mNext').textContent = next ? 'Next unlock · ' + next[0] + ' at sector ' + String(next[1]).padStart(2, '0') : ''
+    U.$('#mNext').textContent = next ? 'Next unlock · ' + next[0] + ' at level ' + String(next[1]).padStart(2, '0') : ''
   },
   seenUnlock(id) {
     const i = this.unlocks.findIndex(u => u[0] === id)
@@ -232,25 +232,25 @@ const UI = {
     this.show('route')
     const d=Save.d,stars=Campaign.stars()
     this.tour=tour
-    U.$('#tourLabel').textContent='TOUR '+(tour+1)
+    U.$('#tourLabel').textContent='WORLD '+(tour+1)
     U.$('#tourPrev').disabled=tour===0
     U.$('#tourNext').disabled=d.level<=5*(tour+1)
     U.$('#stops').innerHTML=Campaign.sites.map((site,i)=>{
       const n=tour*5+i+1,locked=n>d.level,current=n===d.level
       const rating=Number(d.stars[n-1]||0)
-      const action=current?'DEPLOY ›':locked?'LOCKED':'★'.repeat(rating)+'☆'.repeat(3-rating)
+      const action=current?'PLAY ›':locked?'LOCKED':'★'.repeat(rating)+'☆'.repeat(3-rating)
       return '<button style="--inkSite:'+site.accent+'" data-sector="'+n+'" '+(locked?'disabled':current?'class="here"':'')+'>'+
         '<b>'+String(n).padStart(2,'0')+'</b><span>'+site.name+'<small>'+site.hint+'</small><small class="enemyLine">'+Encounters.roster[i].unit+' · '+Encounters.roster[i].boss+'</small></span><em>'+action+'</em></button>'
     }).join('')
     const score=Campaign.tourScore(tour)
     const prize=d.weaponLv<LAST_WEAPON?WEAPONS[d.weaponLv+1].name:'1,000 coins'
-    U.$('#tourPrize').textContent=score.paid?'Tour reward earned · '+score.stars+'/15 ★':
+    U.$('#tourPrize').textContent=score.paid?'World reward earned · '+score.stars+'/15 ★':
       'Clear all five with 10+ stars for '+prize+' · '+score.stars+'/15 ★'
     const next=Campaign.perks.find(([goal])=>goal>stars)
     const active=Campaign.perks.filter(([goal])=>goal<=stars).map(p=>p[1])
-    U.$('#perks').innerHTML='<b>★ '+stars+' · '+(next?'At '+next[0]+' stars':'All perks active')+'</b>'+
+    U.$('#perks').innerHTML='<b>★ '+stars+' · '+(next?'At '+next[0]+' stars':'All bonuses active')+'</b>'+
       (next?next[1]:'')+(active.length?'<small>Active · '+active.join(' / ')+'</small>':'')
-    U.$('#contract').innerHTML='<b>Daily mission · resets at 00:00 UTC</b>'+this.dailyBrief()
+    U.$('#contract').innerHTML='<b>Daily task · resets at 00:00 UTC</b>'+this.dailyBrief()
     U.$('#route .panel').scrollTop=0
   },
   // ---------- daily gift ----------
@@ -295,7 +295,7 @@ const UI = {
     this.hideAll()
     U.$('#fieldPick').hidden=!Game.run.options
     U.$('#hud').hidden = false
-    U.$('#hLevel').textContent = 'SECTOR ' + L.n
+    U.$('#hLevel').textContent = 'LEVEL ' + L.n
     if (!resumed) { U.$('#banner').classList.remove('on'); this.combo(0); U.$('#bossbar').hidden = true; this.hint(null); this._lastCoins = -1; this._lastProg = -1; for (const f of this.floats) f.on = false }
   },
   showPause() { U.$('#pQuit').textContent=Game.run.endless?'Bank score & end run':'Quit to menu'; this.show('pause'); this.hint(null) },
@@ -334,7 +334,7 @@ const UI = {
       b.disabled = d.coins < cost; b.innerHTML = '<i class="coin"></i><span>' + U.fmt(cost) + '</span>'
     }
     U.$('#gCoins').textContent = U.fmt(d.coins)
-    U.$('#uRecruitInfo').textContent = d.squad>=6 ? '13 gunners · Max' : (d.squad+7)+' → '+(d.squad+8)+' gunners' + (Game.bonusRecruit ? ' · +1 free next level' : '')
+    U.$('#uRecruitInfo').textContent = d.squad>=6 ? '13 soldiers · Max' : (d.squad+7)+' → '+(d.squad+8)+' soldiers' + (Game.bonusRecruit ? ' · +1 free next level' : '')
     set('#buyRecruit', ECON.recruit[d.squad], d.squad >= 6)
     U.$('#uDmgInfo').textContent = '+' + d.dmgLv*15 + '%' + (d.dmgLv<ECON.DMG_MAX ? ' → +'+(d.dmgLv+1)*15+'%' : ' · Max')
     set('#buyDmg', ECON.dmgCost(d.dmgLv), d.dmgLv >= ECON.DMG_MAX)
@@ -348,7 +348,7 @@ const UI = {
     ad.hidden = !Portal.rewardedAvailable || !!Game.bonusRecruit || Save.d.squad + 7 >= MAX_SQUAD
   },
   buy(kind) {
-    if (Game.buy(kind)) { this.refreshHangar(); this.toast({recruit:'Gunner recruited',dmg:'Damage +15%',rate:'Fire rate +10%',weapon:WEAPONS[Save.d.weaponLv].name+' equipped'}[kind]) }
+    if (Game.buy(kind)) { this.refreshHangar(); this.toast({recruit:'Soldier recruited',dmg:'Damage +15%',rate:'Fire rate +10%',weapon:WEAPONS[Save.d.weaponLv].name+' equipped'}[kind]) }
     else this.toast('Not enough coins yet')
   },
   showDead() {
@@ -364,8 +364,8 @@ const UI = {
     if(!run.raid){
       const dest=run.won?Save.d.level:run.n,site=Campaign.site(dest)
       const perk=Campaign.perks.find(([goal])=>goal>Campaign.stars())
-      const progress=run.unlock?'Unlocked · '+run.unlock:perk?'★ '+Campaign.stars()+'/'+perk[0]+' · '+perk[1]:'All perks active'
-      info.innerHTML=(run.awards?'<b>'+run.awards+'</b>':'')+(run.tourPrize?'<b>Tour reward · '+run.tourPrize+'</b>':'')+'<b>'+(run.won?'Next · ':'')+site.name+' · '+site.hint+'</b>'+progress+
+      const progress=run.unlock?'Unlocked · '+run.unlock:perk?'★ '+Campaign.stars()+'/'+perk[0]+' · '+perk[1]:'All bonuses active'
+      info.innerHTML=(run.awards?'<b>'+run.awards+'</b>':'')+(run.tourPrize?'<b>World reward · '+run.tourPrize+'</b>':'')+'<b>'+(run.won?'Next · ':'')+site.name+' · '+site.hint+'</b>'+progress+
         '<small>'+(run.jobPaid?'Daily bonus · +150 coins banked':this.dailyBrief())+'</small>'
     }
     U.$('#rPair').hidden = !!run.raid
@@ -373,15 +373,15 @@ const UI = {
     clearInterval(this._cnt)
     if(run.op)return Field.results(run)
     if (run.raid) {
-      U.$('#rTitle').textContent=won?'RAID SURVIVED':'RAID FAILED'
+      U.$('#rTitle').textContent=won?'YOU SURVIVED!':'BATTLE LOST'
       U.$('#rTitle').classList.toggle('red',!won)
       U.$('#rLines').innerHTML=[['Kills',run.kills],['Best streak',run.bestCombo],[run.record?'New record':'Score',run.score],['Best today',Save.d.raidBest]]
         .map(([k,v])=>'<div><span>'+k+'</span><span>'+U.fmt(v)+'</span></div>').join('')
       U.$('#rTotal').textContent='+'+run.total
-      U.$('#rNext').textContent='REPLAY RAID'
+      U.$('#rNext').textContent='REPLAY BATTLE'
       return
     }
-    U.$('#rTitle').textContent = won ? 'Sector ' + run.n + ' cleared' : 'SQUAD DOWN'
+    U.$('#rTitle').textContent = won ? 'Level ' + run.n + ' cleared' : 'SQUAD DOWN'
     U.$('#rTitle').classList.toggle('red', !won)
     const lines = [['Zombies defeated', run.kills], ['Coins from kills', '+' + run.coins]]
     if (won) lines.push(['Boss + level bonus', '+' + U.fmt(run.bonus)])
@@ -405,7 +405,7 @@ const UI = {
     const dbl = U.$('#rDouble')
     dbl.hidden = !Portal.rewardedAvailable || run.total <= 0 || run.doubled; dbl.disabled = false
     U.$('#rPair').classList.toggle('single', dbl.hidden)
-    U.$('#rNext').textContent = won ? 'NEXT SECTOR' : 'TRY AGAIN'
+    U.$('#rNext').textContent = won ? 'NEXT LEVEL' : 'TRY AGAIN'
     U.$('#rUpg').innerHTML = 'Upgrades' + (Game.canAffordAny() ? ' <i class="badge" style="position:static;display:inline-block"></i>' : '')
     // Early on, point straight at the coins-to-power loop.
     U.$('#rUpg').classList.toggle('callout', Game.canAffordAny() && Save.d.level <= 4)
@@ -500,8 +500,8 @@ const UI = {
     const warning = run.alertEnd > G.t
     const title = warning ? (run.alert < 0 ? '◀ LEFT FLANK' : run.alert ? 'RIGHT FLANK ▶' : 'BOSS INBOUND') :
       run.op ? Field.status(run.op) : run.endless ? 'WAVE '+(run.waves+1)+' / '+run.kills+' KILLS' :
-      run.raid ? 'RAID  /  ' + Math.ceil(G.L.dur-G.t) + 's' :
-      'SECTOR ' + run.n + (G.phase==='waves' ? '  /  ' + run.remaining + ' LEFT' : '  /  BOSS')
+      run.raid ? 'BATTLE  /  ' + Math.ceil(G.L.dur-G.t) + 's' :
+      'LEVEL ' + run.n + (G.phase==='waves' ? '  /  ' + run.remaining + ' LEFT' : '  /  BOSS')
     const level = U.$('#hLevel')
     if (title !== level.textContent) {
       level.textContent = title
@@ -529,7 +529,7 @@ const UI = {
       this._wkey = key
       U.$('#wName').textContent = WEAPONS[run.wpn].name.toUpperCase()
       const n = G.aliveCount()
-      U.$('#sqCount').textContent = n + (n === 1 ? ' gunner' : ' gunners')
+      U.$('#sqCount').textContent = n + (n === 1 ? ' soldier' : ' soldiers')
       const wi = U.$('#wIcon'), wc = wi.getContext('2d'); wc.clearRect(0, 0, wi.width, wi.height); wc.drawImage(Icons.gun(WEAPONS[run.wpn].gun, wi.width, wi.height), 0, 0)
     }
     // Keep the warning attached to a moving attacker.

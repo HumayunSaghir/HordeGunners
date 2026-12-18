@@ -45,9 +45,9 @@
       <div class="coinbox"><i class="coin"></i><span id="hCoins">0</span></div>
     </div>
     <div id="bossbar" hidden><div class="bname" id="bossName">BOSS</div><div class="bb"><div class="bf" id="bossFill"></div></div></div>
-    <div id="wtag"><canvas id="wIcon" width="128" height="56"></canvas><div><b id="wName">AR-01</b><small id="sqCount">1 gunner</small></div></div>
+    <div id="wtag"><canvas id="wIcon" width="128" height="56"></canvas><div><b id="wName">AR-01</b><small id="sqCount">1 soldier</small></div></div>
     <div id="hint" hidden><div class="hand" id="hintHand"></div><span id="hintText"></span></div>
-    <button id="surge"><b>OVERDRIVE</b><small></small></button>
+    <button id="surge"><b>BOOST</b><small></small></button>
     <div id="fieldPick" hidden><button></button><button></button><button></button></div>
     <div id="banner"></div>
     <div id="combo"><b id="comboN">0</b><small>KILL STREAK</small></div>
@@ -68,20 +68,20 @@
         <div class="sectorTrack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
       <button id="bPlay" class="btn play">
-        <span>Deploy</span>
-        <span class="where">Sector <b id="mLevel">1</b><strong id="mSite"></strong></span>
+        <span>Play</span>
+        <span class="where">Level <b id="mLevel">1</b><strong id="mSite"></strong></span>
         <svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3l8 9-8 9M13 3l8 9-8 9"/></svg>
       </button>
       <div id="mNext"></div>
       <div class="modes">
-        <button id="bField" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3v19M4 4h15l-4 5 4 5H4"/></svg>Field ops</button>
-        <button id="bRaid" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-16 0 8 8 0 1 0 16 0M1 12h6m10 0h6M12 1v6m0 10v6m0-11v.3"/></svg>Daily raid</button>
+        <button id="bField" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3v19M4 4h15l-4 5 4 5H4"/></svg>Missions</button>
+        <button id="bRaid" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-16 0 8 8 0 1 0 16 0M1 12h6m10 0h6M12 1v6m0 10v6m0-11v.3"/></svg>Daily battle</button>
         <button id="bSurvival" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 12C9 7 7 6 5 7c-5 2-5 8 0 10 3 1 5-2 7-5s4-6 7-5c5 2 5 8 0 10-2 1-4 0-7-5Z"/></svg>Survival</button>
       </div>
       <div class="mrow">
         <button id="bHangar" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14l9-6 9 6v6l-9-6-9 6ZM4 8l8-5 8 5"/></svg>Upgrades<i class="badge" id="upBadge" hidden></i></button>
-        <button id="bRoute" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>Route</button>
-        <button id="bMissions" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4H3v17h18V4h-2M8 2h8v5H8ZM7 13l3 3 7-6"/></svg>Missions<i class="badge" id="msBadge" hidden></i></button>
+        <button id="bRoute" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/></svg>Map</button>
+        <button id="bMissions" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4H3v17h18V4h-2M8 2h8v5H8ZM7 13l3 3 7-6"/></svg>Goals<i class="badge" id="msBadge" hidden></i></button>
         <button id="bDaily" class="btn sec"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 11v10h16V11M2 7h20v4H2ZM12 7v14M12 7C12-1 2 1 6 6l2 1m4 0c0-8 10-6 6-1l-2 1"/></svg>Daily gift<i class="badge" id="dBadge" hidden></i></button>
       </div>
       <div id="mSub"></div>
@@ -90,8 +90,8 @@
 
   <div id="field" class="screen dim" hidden>
     <div class="panel">
-      <h2>Field operations</h2>
-      <small>Choose a mission · 125 coins per first clear</small>
+      <h2>Missions</h2>
+      <small>Choose a mission · 125 coins the first time you win it</small>
       <div class="ulist scroll" id="sorties"></div>
       <div class="intel" id="opReward"></div>
       <button id="fieldBack" class="btn sec">Back</button>
@@ -104,7 +104,7 @@
         <h2 id="tourLabel"></h2><button id="tourNext" aria-label="Next tour">›</button></div>
       <div id="stops"></div>
       <div id="tourPrize"></div>
-      <small>Three stars · No losses and 60% average health. From sector 2, also break armor or dodge two hazards.</small>
+      <small>Three stars · No losses and 60% average health. From level 2, also break armor or dodge two dangers.</small>
       <div class="intel" id="perks"></div>
       <div class="intel" id="contract"></div>
       <button class="btn sec" id="routeBack">Back</button>
@@ -114,7 +114,7 @@
   <div id="survival" class="screen dim" hidden>
     <div class="panel">
       <h2>Endless survival</h2>
-      <small>Four riflemen. Same starting kit for everyone. Clear waves for healing and fight until the last gunner falls.</small>
+      <small>Four soldiers. Same starting kit for everyone. Clear waves for healing and fight until the last soldier falls.</small>
       <div id="weekly" class="intel"></div>
       <div id="lobbyBoard" class="board"></div>
       <button id="callSign" class="btn sec"></button>
@@ -131,8 +131,8 @@
   </div>
   <div id="gear" class="screen dim" hidden>
     <div class="panel">
-      <h2>Loadout</h2>
-      <small>Tap to cycle attachments and formations for campaign runs.</small>
+      <h2>Gear</h2>
+      <small>Tap to change your gun add-on and squad shape.</small>
       <canvas id="kitPreview" width="720" height="176" aria-label="Starting rifle and squad formation"></canvas>
       <button id="kit" class="btn sec"></button>
       <small id="kitInfo"></small>
@@ -144,12 +144,12 @@
   </div>
   <div id="raid" class="screen dim" hidden>
     <div class="panel">
-      <h2>DAILY RAID</h2>
-      <p>Survive 45 seconds with two riflemen. Everyone starts with the same kit.</p>
+      <h2>DAILY BATTLE</h2>
+      <p>Survive 45 seconds with two soldiers. Everyone starts with the same kit.</p>
       <p>100 points per kill, 25 per kill in your best streak and 1,000 for surviving.</p>
       <b id="raidBest"></b>
       <small id="raidReward"></small>
-      <button class="btn primary" id="raidStart">Start raid</button>
+      <button class="btn primary" id="raidStart">Start battle</button>
       <button class="btn sec" id="raidBack">Back</button>
     </div>
   </div>
@@ -160,7 +160,7 @@
       <div class="ulist scroll" id="ulist">
         <div class="urow" id="uRecruit">
           <span class="uicon"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 1 0 0 8ZM4 21v-2a8 6 0 0 1 16 0v2M3 7v6m-3-3h6"/></svg></span>
-          <div class="uinfo"><b>Recruit a gunner</b><small id="uRecruitInfo">Squad 1 / 6</small></div>
+          <div class="uinfo"><b>Recruit a soldier</b><small id="uRecruitInfo">Squad 1 / 6</small></div>
           <div class="ubtns"><button class="btn buy" id="buyRecruit"><i class="coin"></i><span>50</span></button><button class="btn reward" id="adRecruit" hidden>Ad · Free for 1 level</button></div>
         </div>
         <div class="urow">
@@ -179,7 +179,7 @@
           <div class="ubtns"><button class="btn buy" id="buyWpn"><i class="coin"></i><span>120</span></button></div>
         </div>
       </div>
-      <button class="btn sec" id="openGear">Loadout · Customize</button>
+      <button class="btn sec" id="openGear">Gear · Customize</button>
       <div class="pfoot"><button class="btn sec" id="gBack">Back</button><button class="btn primary" id="gPlay">PLAY</button></div>
     </div>
   </div>
@@ -196,7 +196,7 @@
 
   <div id="missions" class="screen dim" hidden>
     <div class="panel wide">
-      <div class="phead"><h2>MISSIONS</h2><div class="coinbox"><i class="coin"></i><span id="msCoins">0</span></div></div>
+      <div class="phead"><h2>GOALS</h2><div class="coinbox"><i class="coin"></i><span id="msCoins">0</span></div></div>
       <div class="ulist scroll" id="msList"></div>
       <div class="mstats" id="msStats"></div>
       <div class="pfoot"><button class="btn sec" id="msBack">Back</button><button class="btn primary" id="toRecords">Mastery</button></div>
@@ -210,7 +210,7 @@
         <h3>Medals · 75 coins each</h3>
         <div id="medals"></div>
         <h3>Rifle mastery</h3>
-        <div class="intel">Campaign rifle kills add 2.5% damage per rank. Reach rank 2 to promote one gunner per rifle, up to three. Each elite gets 20 extra HP. Rank 3 unlocks the Gilded uniform.</div>
+        <div class="intel">Campaign rifle kills add 2.5% damage per rank. Reach rank 2 to promote one soldier per rifle, up to three. Each elite gets 20 extra HP. Rank 3 unlocks the Gilded uniform.</div>
         <div id="rifles"></div>
       </div>
       <button class="btn sec" id="recordsBack">Back</button>
@@ -244,8 +244,8 @@
     <div class="panel">
       <h2>CREDITS</h2>
       <div class="ctext scroll">
-        <p><b>Horde Gunners</b><br>Original game: design, code, levels, custom infected meshes, effects and interface made for this game.</p>
-        <p><b>3D models and animations</b><br>Infected (CC0): Realistic Zombie Man, Zombie Woman Character and Zombie Office Worker by Mint. Rigged for the Quaternius animation library. See CREDITS.txt.<br>Soldiers and animations (CC0): Universal Base Characters and Universal Animation Library by Quaternius (quaternius.com)<br>Guns (CC0): Ultimate Gun Pack by Quaternius</p>
+        <p><b>Horde Gunners</b><br>Original game: design, code, levels, custom zombie models, effects and interface made for this game.</p>
+        <p><b>3D models and animations</b><br>Zombies (CC0): Realistic Zombie Man, Zombie Woman Character and Zombie Office Worker by Mint. Rigged for the Quaternius animation library. See CREDITS.txt.<br>Soldiers and animations (CC0): Universal Base Characters and Universal Animation Library by Quaternius (quaternius.com)<br>Guns (CC0): Ultimate Gun Pack by Quaternius</p>
         <p><b>Sound (CC0 public domain)</b><br>Gunshots: The Free Firearm Sound Library (OpenGameArt)<br>Other effects synthesised for this game</p>
         <p><b>Music</b><br>Menu: "Zombies Are Coming" by yd (CC0, OpenGameArt)<br>Original battle and boss themes for Horde Gunners.<br>See CREDITS.txt for the full list of sources.</p>
         <p><b>Third-party code</b><br>three.js r160 — 3D library<br>Copyright © 2010-2023 three.js authors<br>MIT License</p>

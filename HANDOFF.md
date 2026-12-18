@@ -69,18 +69,18 @@ Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 - The three infected rigs and soldiers share a 23-bone animation texture. The boss uses OverhandThrow with the debris attached to hand_r.
 - The daily raid rotates at midnight UTC. Everyone starts with two riflemen. The first survival each day pays 75 coins. Scores are personal records.
 - Run node dev/raid.cjs for phone and tablet checks. Pass --webkit after installing Playwright WebKit for a second browser engine.
-- A dodge in the last 380 ms of a rock attack earns four coins and adds charge or extends an active Overdrive.
+- A dodge in the last 380 ms of a rock attack earns four coins and adds charge or extends an active Boost.
 
-- Use Space or tap Overdrive for at least four seconds of rapid fire at full charge. Time and kills build charge. Close-range strikes clear enemies inside the muzzle.
+- Use Space or tap Boost for at least four seconds of rapid fire at full charge. Time and kills build charge. Close-range strikes clear enemies inside the muzzle.
 - Directional warnings precede runner attacks. The boss enters frenzy at 45% health and adds a second landing zone from level 2.
 - `node dev/combat.cjs` checks rapid fire, pause, frenzy, reset and responsive menus.
 - Store covers and both preview videos were re-rendered from the bridge version on 18 Dec 2026.
 
 ## Field events and upgrades (operations.js, tactics.js)
-- One random event per sector at about 31% of its length: air support (helicopter strikes), an armored line, a bridge collapse, or a rescue cargo that adds a gunner. Sector 1 is always the rescue. Gold cargo (16% from sector 2) pays 100 coins and full Overdrive.
+- One random event per sector at about 31% of its length: air support (helicopter strikes), an armored line, a bridge collapse, or a rescue cargo that adds a gunner. Sector 1 is always the rescue. Gold cargo (16% from sector 2) pays 100 coins and full Boost.
 - Field upgrades: three cards about every 32 s (keys 1–3). Permanent picks (piercing, blast rounds, marksman headshots, escort drone, fast cycle) never repeat within a sector; shield and double time are timed. A timed tip holds the picker back for up to 2.6 s so it can be read.
 - Boss: armor plate (gold ring) on one shoulder, a second plate at 72% health, frenzy at 45%, armor stripped and the boss charging at 30%. The kill plays in slow motion with a camera push-in, and the squad ceases fire.
-- Last stand: the final gunner gets 3 s of shield and a full Overdrive.
+- Last stand: the final gunner gets 3 s of shield and a full Boost.
 - Weapon mastery: kills per rifle give ranks at 150/600/1,500. Rank 2 rifles unlock up to three elite gunners; rank 3 unlocks the gilded uniform. Medals pay 75 coins once each. Run `node dev/operations.cjs`.
 - Kill streak: coins every 30 kills; the banner shows at 30, 60 and every 150, and once per run for a new record streak (record ≥ 40). Streak banners are "minor": they never replace a callout that is still showing (`UI.banner(..., minor)`).
 
@@ -111,3 +111,7 @@ Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 - More boss types and attack patterns
 - Level-select map and an endless mode
 - Weapon skins bought with coins
+
+## Plain words and horde look
+- Player text uses simple words: Play (was Deploy), Boost (Overdrive), Level (Sector), World (Tour), Map (Route), Missions (Field ops), Goals (old Missions screen), Daily battle (Daily raid), Soldiers (gunners), Zombies (infected), Gear (Loadout). Code ids such as `#bRaid` and save keys are unchanged.
+- Horde: nine abreast, columns 0.945 m and ranks 1.42 m apart with more jitter (`makeLevel`). Every zombie gets its own grimy clothing tint in the shader (`bridge.js`), distant flat cards get per-zombie shade and darker legs, and full 3D bodies are drawn out to z −26 (−32 high, −18 lean).

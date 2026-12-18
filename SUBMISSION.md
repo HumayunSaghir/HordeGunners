@@ -28,8 +28,8 @@ Features:
 - Works on phones, tablets and desktop
 
 **Controls:**
-- Desktop: drag with the mouse, or use A/D or the arrow keys, to move the squad. Shooting is automatic. Space activates Overdrive. 1, 2 or 3 picks a field upgrade. P or Esc pauses.
-- Mobile: drag anywhere on the screen to move the squad. Tap Overdrive when charged, and tap a card to pick a field upgrade.
+- Desktop: drag with the mouse, or use A/D or the arrow keys, to move the squad. Shooting is automatic. Space activates Boost. 1, 2 or 3 picks a field upgrade. P or Esc pauses.
+- Mobile: drag anywhere on the screen to move the squad. Tap Boost when charged, and tap a card to pick a field upgrade.
 
 **Category:** Shooting
 **Tags** (pick 5; these tag pages exist on CrazyGames): Zombie, Shooting, 3D, Horde Survival, Casual

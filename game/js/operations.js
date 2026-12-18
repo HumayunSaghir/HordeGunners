@@ -4,9 +4,9 @@ const Ops={
   goals:[150,600,1500],
   rank(kills){return kills>=1500?3:kills>=600?2:kills>=150?1:0},
   medals:[
-    ['Airborne','Rescue a gunner',r=>r.rescued],
+    ['Airborne','Rescue a soldier',r=>r.rescued],
     ['Demolition','15 kills in one blast chain',r=>r.chainBest>=15],
-    ['Iron line','Clear a sector without losses',r=>r.won&&!r.lost],
+    ['Iron line','Clear a level without losses',r=>r.won&&!r.lost],
     ['Last stand','Win with one survivor',r=>r.won&&Game.aliveCount()===1],
     ['Marksman','Break two boss plates',r=>r.plates>=2]
   ],
@@ -44,7 +44,7 @@ const Ops={
       const k=d.mastery[i]+=r.xp[i],rank=this.rank(k)
       if(rank>r.ranks[i]){
         awards.push(WEAPONS[i].name+' rank '+rank)
-        if(rank>=2 && r.ranks[i]<2 && r.ranks.filter(v=>v>=2).length<3)awards.push('Elite gunner')
+        if(rank>=2 && r.ranks[i]<2 && r.ranks.filter(v=>v>=2).length<3)awards.push('Elite soldier')
         if(rank===3 && !(d.colors&32)){d.colors|=32;awards.push('Gilded uniform')}
       }
     }
@@ -70,8 +70,8 @@ const Ops={
     if(r.event==='rescue'){
       c.rescue=true
       c.hits=c.max=Math.ceil(c.max*.55)
-      if(r.options)UI.toast('Shoot the teal cargo to rescue a gunner')
-      else UI.hint('Shoot the teal cargo to rescue a gunner',false,3)
+      if(r.options)UI.toast('Shoot the teal cargo to rescue a soldier')
+      else UI.hint('Shoot the teal cargo to rescue a soldier',false,3)
     }
     if(r.gold || c.rescue){
       c.gold=r.gold
@@ -102,7 +102,7 @@ const Ops={
         z.armor=z.armored=true;z.model=3;z.limp=false
         z.look.c0=rgb(0x84b2de);z.speed*=.84;z.scale*=1.09
       }
-      UI.banner('ARMORED LINE','#b4e4ff',.9)
+      UI.banner('ARMORED ZOMBIES','#b4e4ff',.9)
     }else if(r.event==='air'){
       r.flyAt=Game.t;r.volleyAt=Game.t+.72
       UI.banner('AIR SUPPORT','#99eeff',.85)

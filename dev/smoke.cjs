@@ -25,8 +25,8 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
     Object.assign(Save.d, keep); window.__allUnlocked = true; UI.hideAll(); UI.showMenu()
     return [a, b, c, d, e, f]
   })
-  ok('new players see only Deploy, with the next unlock named', gate[0] === '|Next unlock · Upgrades at sector 02|true', gate[0])
-  ok('sector 6 opens Upgrades to Field ops with NEW tags', gate[1] === '#bHangar,#bDaily,#bMissions,#bRoute,#bField|true', gate[1])
+  ok('new players see only Play, with the next unlock named', gate[0] === '|Next unlock · Upgrades at level 02|true', gate[0])
+  ok('level 6 opens Upgrades to Missions with NEW tags', gate[1] === '#bHangar,#bDaily,#bMissions,#bRoute,#bField|true', gate[1])
   ok('opening a feature clears only its NEW tag', gate[2] === 'false|true', gate[2])
   ok('free crate pays once, then waits', /^\d+\|true\|false$/.test(gate[3]) && +gate[3].split('|')[0] > 0, gate[3])
   ok('first visit goes straight into play, later visits use the menu', gate[4] === true && gate[5] === false, gate[4] + ' ' + gate[5])

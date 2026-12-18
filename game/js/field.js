@@ -3,10 +3,10 @@
 // settle a daily raid, campaign sector or survival score from a sortie.
 const Field={
   list:[
-    ['Convoy defense','Follow the truck. Stop infected before they hit its hull.',0,32],
+    ['Convoy defense','Follow the truck. Stop zombies before they hit its hull.',0,32],
     ['Extraction','Hold out for 26 seconds, then move under the helicopter.',1,35],
-    ['Rescue','Move to each green beacon and hold until the gunner joins.',2,36],
-    ['Night assault','Follow the beam and kill 64 illuminated infected.',4,38],
+    ['Rescue','Move to each green beacon and hold until the soldier joins.',2,36],
+    ['Night assault','Follow the beam and kill 64 illuminated zombies.',4,38],
     ['Mutant invasion','Align with marked mutants to crack their armor. Kill 10.',3,40]
   ],
   count(mask){let n=0;for(let i=0;i<5;i++)n+=(mask>>i)&1;return n},
@@ -15,7 +15,7 @@ const Field={
     const d=Save.d,n=this.count(d.clearedOps)
     U.$('#sorties').innerHTML=this.list.map(([title,tip,,seconds],i)=>
       '<button data-op="'+i+'"><b>0'+(i+1)+'</b><span>'+title+'<small>'+tip+'</small></span><em>'+(d.clearedOps&(1<<i)?'✓':seconds+'s')+'</em></button>').join('')
-    U.$('#opReward').textContent=n+'/5  ·  '+(n<2?'Clear two missions to unlock the campaign medic':n<4?'Medic ready · Four clears unlock airstrikes':n<5?'Airstrike ready · Clear all for Arctic gear':'Medic, airstrike and Arctic uniform unlocked')
+    U.$('#opReward').textContent=n+'/5  ·  '+(n<2?'Win two missions to unlock the medic':n<4?'Medic ready · Four clears unlock airstrikes':n<5?'Airstrike ready · Clear all for Arctic gear':'Medic, airstrike and Arctic uniform unlocked')
   },
   bind(on){
     on('#bField',()=>this.lobby())
@@ -126,7 +126,7 @@ const Field={
           if(m.hold>=1.25){
             m.count++;m.hold=0;m.next=t+4.5;m.side*=-1
             Game.addTemp(1);Sound.pickup()
-            UI.banner('GUNNER RESCUED','#95ffdb',.85)
+            UI.banner('SOLDIER RESCUED','#95ffdb',.85)
             if(m.count>=4)return this.finish(true)
           }
         }
@@ -167,11 +167,11 @@ const Field={
     const m=r.op
     U.$('#rTitle').textContent=m.summary
     U.$('#rTitle').classList.toggle('red',!r.won)
-    U.$('#rLines').innerHTML=[['Operation',m.name],['Infected down',r.kills],['Survivors',Game.aliveCount()],['Time',Game.t.toFixed(1)+'s']].map(([k,v])=>'<div><span>'+k+'</span><span>'+v+'</span></div>').join('')
+    U.$('#rLines').innerHTML=[['Mission',m.name],['Zombies down',r.kills],['Survivors',Game.aliveCount()],['Time',Game.t.toFixed(1)+'s']].map(([k,v])=>'<div><span>'+k+'</span><span>'+v+'</span></div>').join('')
     const info=U.$('#rIntel')
     info.hidden=false
     info.textContent=r.won?this.count(Save.d.clearedOps)+'/5 operations cleared · '+(Save.d.clearedOps===31?'Arctic uniform unlocked':'New clears earn 125 coins'):m.tip
-    U.$('#rNext').textContent=r.won?'Field ops':'Retry mission'
+    U.$('#rNext').textContent=r.won?'Missions':'Try again'
     U.$('#rTotal').textContent='+'+r.total
   },
   campaign(r){

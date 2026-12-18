@@ -117,7 +117,7 @@ const Survival={
   lobby(){
     UI.show('survival')
     const {task,goal,color}=this.season(),d=Save.d
-    U.$('#callSign').textContent='Call sign · '+this.names[d.callSign]+'  ›'
+    U.$('#callSign').textContent='Name · '+this.names[d.callSign]+'  ›'
     const rule=['Faster charge','Early draft','More mutants'][d.week%3]
     U.$('#weekly').innerHTML='<b>'+rule+' · '+Tactics.uniforms[color][0]+' uniform · 300 coins</b>'+
       (d.weekProgress===goal?'Completed':U.fmt(d.weekProgress)+' / '+U.fmt(goal)+' '+task)+' · Resets Monday 09:00 UTC'
@@ -134,7 +134,7 @@ const Survival={
     g.drawImage(Icons.gun(w.gun,320,108),16,8,320,108)
     g.font='bold 20px Arial';g.textAlign='center';g.fillStyle='#d6edf8'
     g.fillText(w.name.toUpperCase(),175,153)
-    g.fillText(n+' GUNNERS',538,153)
+    g.fillText(n+' SOLDIERS',538,153)
     g.strokeStyle='#63879e';g.lineWidth=2
     g.beginPath();g.moveTo(356,18);g.lineTo(356,158);g.stroke()
     const step=Math.min(32,106/Math.ceil(n/per))
@@ -168,7 +168,7 @@ const Survival={
       const d=Save.d
       if(name==='uniform'){
         do{d.uniform=(d.uniform+1)%Tactics.uniforms.length}while(d.uniform && !(d.colors&(1<<d.uniform)))
-        if(!d.colors)UI.toast('Earn colors in weekly Survival missions')
+        if(!d.colors)UI.toast('Earn colors in weekly Survival tasks')
       }else d[name]=(d[name]+1)%3
       Save.write()
       this.gear()

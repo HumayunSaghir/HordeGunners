@@ -3,10 +3,10 @@
 const Campaign = {
   sites:[
     {name:'Highwater', hint:'Shoot blue supplies to upgrade',sky:0x9bd0ed,fog:0x819aa9,road:0xffffff,key:0xffecd5,accent:'#70dff8'},
-    {name:'Port Ember',hint:'Cargo takes 25% fewer hits',sky:0xffb775,fog:0xd18c66,road:0xe3bc9c,key:0xffd09a,accent:'#ffae58'},
-    {name:'Frost Pass',hint:'Cold slows the horde by 15%',sky:0xc1e5f2,fog:0x98b9ca,road:0xe2f4ff,key:0xe5f6ff,accent:'#cfefff'},
-    {name:'Black Forge',hint:'Blast radius +30%',sky:0x9f6255,fog:0x815550,road:0xa1989b,key:0xffbe92,accent:'#ff865b'},
-    {name:'Neon Mile',hint:'Overdrive lasts 2 seconds longer',sky:0x191e42,fog:0x302958,road:0x8087b3,key:0xc7dbff,accent:'#cda1ff'}
+    {name:'Port Ember',hint:'Crates open faster',sky:0xffb775,fog:0xd18c66,road:0xe3bc9c,key:0xffd09a,accent:'#ffae58'},
+    {name:'Frost Pass',hint:'The cold slows zombies down',sky:0xc1e5f2,fog:0x98b9ca,road:0xe2f4ff,key:0xe5f6ff,accent:'#cfefff'},
+    {name:'Black Forge',hint:'Bigger explosions',sky:0x9f6255,fog:0x815550,road:0xa1989b,key:0xffbe92,accent:'#ff865b'},
+    {name:'Neon Mile',hint:'Boost lasts 2 seconds longer',sky:0x191e42,fog:0x302958,road:0x8087b3,key:0xc7dbff,accent:'#cda1ff'}
   ],
   site(n){return this.sites[(n-1)%this.sites.length]},
   stars(){return Array.from(Save.d.stars,Number).reduce((sum,n)=>sum+n,0)},
@@ -23,23 +23,23 @@ const Campaign = {
     else {d.coins+=1000;run.tourPrize='+1,000 coins banked'}
   },
   perks:[
-    [2,'Start with 60% Overdrive',r=>r.charge=60],
+    [2,'Start with 60% Boost',r=>r.charge=60],
     [5,'+10% rifle damage',r=>r.dmgMul*=1.1],
-    [9,'+1 second of Overdrive',r=>r.extraBoost=1],
+    [9,'+1 second of Boost',r=>r.extraBoost=1],
     [14,'+10% fire rate',r=>r.rateMul*=1.1],
     [21,'+20% squad health',r=>r.armor=true],
-    [30,'Start with full Overdrive',r=>r.charge=100],
+    [30,'Start with full Boost',r=>r.charge=100],
     [45,'+15% rifle damage',r=>r.dmgMul*=1.15],
-    [60,'+1 second of Overdrive',r=>r.extraBoost=2]
+    [60,'+1 second of Boost',r=>r.extraBoost=2]
   ],
   apply(r){
     const stars=this.stars()
     for(const [goal,,grant] of this.perks)if(stars>=goal)grant(r)
   },
   jobs:[
-    ['Defeat 450 infected','kills',450],['Open 3 containers','crates',3],
-    ['Clear 2 sectors','won',2],['Earn 4 rail rewards','rewards',4],
-    ['Use Overdrive 3 times','boosts',3]
+    ['Defeat 450 zombies','kills',450],['Open 3 containers','crates',3],
+    ['Clear 2 levels','won',2],['Earn 4 supply rewards','rewards',4],
+    ['Use Boost 3 times','boosts',3]
   ],
   job(day=Game.raidDay()){
     const [name,key,goal]=this.jobs[day%this.jobs.length]

@@ -38,6 +38,10 @@ const Infected = {
               vColor.rgb*=mix(vec3(.64,.72,.78),vec3(1.09,.89,.81),variation);
               vColor.rgb*=mix(vec3(.69,.85,.92),vec3(1.19,.96,.8),fract(iFx.w))*mix(1.,.84,step(1.46,position.y));
               vColor.rgb*=.67+.33*smoothstep(0.,.84,position.y);
+              // Each body gets its own grimy tone (olive, rust, slate, mud...) so the horde never blends into one mass.
+              float hue=fract(iFx.w*1.618+.13);
+              vec3 grime=.6+.4*cos(6.2832*(hue+vec3(0.,.33,.67)));
+              vColor.rgb*=mix(vec3(1.),grime,.42)*(.74+.22*fract(iFx.w*3.7));
               vColor.rgb=mix(vColor.rgb,vec3(.18,.014,.008),.55*iFx.y*max(0.,sin(position.y*28.+position.x*23.+iFx.w)));
             `)
           sh.fragmentShader='varying vec3 vMark; varying float vFlash;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
@@ -105,11 +109,15 @@ const Infected = {
     scene.add(field)
     // Targetable rear walkers share the atlas. Positions and collisions stay in the simulation.
     const rearGeo=geo.clone(), phase=new T.InstancedBufferAttribute(new Float32Array(Ents.zMax),1)
-    rearGeo.setAttribute('phase',phase)
+    const shade=new T.InstancedBufferAttribute(new Float32Array(Ents.zMax),1)
+    rearGeo.setAttribute('phase',phase);rearGeo.setAttribute('shade',shade)
     const rearMat=new T.MeshBasicMaterial({map:field.material.map,alphaTest:.38})
     rearMat.onBeforeCompile=sh=>{
       sampleSheet(sh)
-      sh.vertexShader='attribute float phase;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+      sh.fragmentShader='varying float vShade,vH;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n vec3 grime=.6+.4*cos(6.2832*(fract(vShade*13.7)+vec3(0.,.33,.67)));\n diffuseColor.rgb*=vShade*mix(vec3(1.),grime,.42)*mix(.5,1.,smoothstep(.05,.62,vH));')
+      sh.vertexShader='attribute float phase,shade; varying float vShade,vH;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+        vShade=shade; vH=uv.y;
         vMapUv.x=(vMapUv.x+mod(floor(phase),16.))/16.;
         vMapUv.y=.75+vMapUv.y*.25-floor(phase/16.)*.25;`)
     }
@@ -117,7 +125,7 @@ const Infected = {
     this.rear.frustumCulled=false
     this.rear.count=0
     this.rear.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    this.phase=phase
+    this.phase=phase;this.shade=shade
     scene.add(this.rear)
   },
   render(ents){
@@ -132,7 +140,7 @@ const Infected = {
     let rearCount=0
     const lean=ents.q===0 || Game.dynScale<.8
     const relief=lean && Game.crowdRelief>0
-    const cutoff=relief ? -8 : lean ? -10 : ents.q===2 ? -19 : -14
+    const cutoff=relief ? -12 : lean ? -18 : ents.q===2 ? -32 : -26
     for(const list of [ents.live,ents.dying]) for(const z of list){
       // At low detail retire distant corpses after the fall. Every living
       // target remains visible and all hit detection stays in the simulation.
@@ -146,6 +154,7 @@ const Infected = {
         const a=this.rear.instanceMatrix.array,o=rearCount*16
         a[o]=a[o+5]=a[o+10]=z.scale/1.27
         a[o+12]=z.x;a[o+13]=.91*z.scale;a[o+14]=z.z
+        this.shade.array[rearCount]=.55+.3*((z.look.seed*7.31)%1)
         this.phase.array[rearCount++]=(name==='warden'?32:name==='revenant'?16:0)+16*((t/Chars.clips.shamble.dur)%1)
         continue
       }
@@ -167,7 +176,7 @@ const Infected = {
     this.rear.count=rearCount
     if(rearCount){
       this.rear.instanceMatrix.needsUpdate=true
-      this.phase.needsUpdate=true
+      this.phase.needsUpdate=true;this.shade.needsUpdate=true
     }
     for(const group of this.list)group.end()
   }

@@ -3,15 +3,15 @@
 // Specialists replace members of the finite formation. They never add to its size.
 const Encounters = {
   roster:[
-    {unit:'Riptide',boss:'The Drowned',tip:'Cut down lunging runners',warning:'SKIPPING BOULDER',
+    {unit:'Riptide',boss:'The Drowned',tip:'Shoot the fast runners first',warning:'SKIPPING BOULDER',
       color:0x37decd,mesh:'revenant',height:3.7,width:1.03,scale:1.32,hp:1.65},
-    {unit:'Breaker',boss:'Dockmaster',tip:'Break armor before the wide swing',warning:'TWIN ANCHORS',
+    {unit:'Breaker',boss:'Dockmaster',tip:'Shoot off their armor quickly',warning:'TWIN ANCHORS',
       color:0xffb52b,mesh:'warden',height:3.92,width:1.23,scale:1.64,hp:3.6},
-    {unit:'Spitter',boss:'Whiteout',tip:'Dodge ice or interrupt the cast',warning:'ICE FAN',
+    {unit:'Spitter',boss:'Whiteout',tip:'Dodge the ice or shoot them first',warning:'ICE FAN',
       color:0x7bddff,mesh:'walker',height:3.9,width:.95,scale:1.39,hp:2},
-    {unit:'Volatile',boss:'The Smelter',tip:'Shoot red carriers to blast the pack',warning:'MOLTEN GROUND',
+    {unit:'Volatile',boss:'The Smelter',tip:'Shoot red zombies to blow up the crowd',warning:'MOLTEN GROUND',
       color:0xff481c,mesh:'warden',height:3.55,width:1.27,scale:1.54,hp:2.6},
-    {unit:'Shifter',boss:'Afterimage',tip:'Track the sprint after each sidestep',warning:'TRACKING BURST',
+    {unit:'Shifter',boss:'Afterimage',tip:'They jump sideways, then run at you',warning:'TRACKING BURST',
       color:0xf267ff,mesh:'revenant',height:3.48,width:.92,scale:1.28,hp:1.8}
   ],
   prepare(z,site){

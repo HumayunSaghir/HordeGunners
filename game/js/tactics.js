@@ -28,22 +28,22 @@ const Tactics={
     Ops.setup(r)
   },
   choices:[
-    ['Piercing rounds','Shoot through one more target',r=>r.pierce=1],
-    ['Field dressing','Heal 40 HP and block the next hazard',r=>{
+    ['Piercing bullets','Shoot through one more target',r=>r.pierce=1],
+    ['First aid','Heal 40 HP and block the next danger',r=>{
       for(const s of Game.squad)if(s.alive)s.hp=Math.min(s.max,s.hp+40)
       r.guard=true
     }],
     ['Boss hunter','+50% damage against bosses',r=>r.hunter=true],
-    ['Reinforce','Add three riflemen or heal a full squad',()=>{if(!Game.addTemp(3))Game.healAll()}],
-    ['Fast cycle','+22% rate of fire',r=>r.rateMul*=1.22],
-    ['Shock ammo','+30% damage and refill Overdrive',r=>{r.dmgMul*=1.3;r.charge=100}],
-    ['Blast rounds','Splash damage every second',r=>r.explosive=true],
+    ['Reinforce','Add three soldiers or heal a full squad',()=>{if(!Game.addTemp(3))Game.healAll()}],
+    ['Faster fire','+22% rate of fire',r=>r.rateMul*=1.22],
+    ['Power ammo','+30% damage and refill Boost',r=>{r.dmgMul*=1.3;r.charge=100}],
+    ['Exploding bullets','A bullet explodes every second',r=>r.explosive=true],
     ['Marksman','Center hits deal double damage',r=>r.critical=true],
-    ['Escort drone','Adds an airborne rifle',r=>{r.drone=true;r.droneAt=Game.t}],
+    ['Drone','A flying gun fights with you',r=>{r.drone=true;r.droneAt=Game.t}],
     ['Shield','Block all damage for 9s',r=>r.shieldUntil=Game.t+9],
-    ['Double time','Double fire rate for 10s',r=>r.doubleUntil=Game.t+10],
-    ['Reserve cell','Fill Overdrive',r=>r.charge=100],
-    ['Medic','Restore 25 HP per gunner',()=>{for(const s of Game.squad)if(s.alive)s.hp=Math.min(s.max,s.hp+25)}]
+    ['Double fire','Double fire rate for 10s',r=>r.doubleUntil=Game.t+10],
+    ['Full boost','Fill Boost',r=>r.charge=100],
+    ['Medic','Restore 25 HP per soldier',()=>{for(const s of Game.squad)if(s.alive)s.hp=Math.min(s.max,s.hp+25)}]
   ],
   offer(r){
     // Keep a defensive option in every draw, and never repeat a permanent perk.
@@ -97,7 +97,7 @@ const Tactics={
       z.pack=true
     }
     if(size){
-      UI.banner(cross?'PINCER RUSH':side>0?'RIGHT AMBUSH ›':'‹ LEFT AMBUSH','#ffb268',1)
+      UI.banner(cross?'SIDE ATTACK':side>0?'RIGHT AMBUSH ›':'‹ LEFT AMBUSH','#ffb268',1)
       Sound.signal(side)
     }
     r.nextRush=Game.t+8.5
@@ -213,7 +213,7 @@ const Tactics={
         z.speed=Math.max(4.15,z.speed)
         z.steer=3.2
       }
-      if(r.remaining>1)UI.banner('LAST RUSH','#ffd282',.8)
+      if(r.remaining>1)UI.banner('FINAL WAVE','#ffd282',.8)
     }
     if(r.remaining>18 && Game.t>=r.nextRush)this.rally(r)
     if(r.remaining>24 && Game.t>=r.nextHazard && !r.options)this.warn(r,L.site)
