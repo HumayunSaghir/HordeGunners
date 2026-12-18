@@ -613,7 +613,8 @@ const Game = {
       label='POWER +15%'
     }
     FX.pop(-5.8,2,-4.9,0x65faff)
-    UI.banner(label,'#88faff',.9)
+    if(label.startsWith('NEW GUN'))UI.banner(label,'#88faff',1.1)
+    else UI.note(label,'#88faff')
     Sound.pickup()
     r.rail=0
     r.railLock=.75
@@ -637,7 +638,7 @@ const Game = {
       }
       Ents.boss.burst=0;r.coins+=5;Sound.plate()
     }
-    UI.banner(counter?'BLOCKED  +5':'BOOST', '#99f6ff', .85)
+    UI.note(counter?'BLOCKED  +5':'BOOST', '#99f6ff')
     for (const s of this.squad) if (s.alive) s.fireT = 0
   },
 
@@ -763,7 +764,7 @@ const Game = {
         run.alert=0
         run.alertEnd=this.t+1.7
         UI.hint(null)
-        UI.banner('HORDE CLEARED','#8df3ff',1.1)
+        UI.note('HORDE CLEARED','#8df3ff',1.4)
         Sound.signal(0)
       }
     }else if(this.phase==='inbound' && this.t>=run.alertEnd)this.startBoss()
@@ -949,12 +950,12 @@ const Game = {
     // Beating the saved best streak is announced once per run.
     if (!run.raid && !run.streakRecord && Save.d.bestCombo >= 40 && run.combo === Save.d.bestCombo + 1) {
       run.streakRecord = true
-      UI.banner('NEW RECORD STREAK!', '#ffe36a', 1.2); Sound.combo(60)
+      UI.note('NEW RECORD STREAK!', '#ffe36a', 1.6); Sound.combo(60)
     }
     if (run.combo % 30 === 0 && !run.raid) {
       // Coins every 30 kills; the banner only at milestones so event callouts stay readable.
       const b = Math.min(6,run.combo / 15); run.coins += b
-      if (run.combo === 30 || run.combo === 60 || run.combo % 150 === 0) { UI.banner(run.combo + ' KILL STREAK!', '#ffd23a', 1, true); Sound.combo(run.combo) }
+      if (run.combo === 60 || run.combo % 150 === 0) { UI.note(run.combo + ' KILL STREAK', '#ffd23a'); Sound.combo(run.combo) }
     }
     if (!run.raid && zb.coin && (zb.type === 2 || Math.random() < 0.08)) UI.floatText('+' + zb.coin, zb.x, 2.4 * zb.scale, zb.z, '#ffd23a', 1, true)
     if (zb.type === 2) { FX.coins(zb.x, 1.5, zb.z, 6); Sound.coin() }
@@ -1002,7 +1003,7 @@ const Game = {
     else if (rw === 'shooter') { text = this.addTemp(1) ? '+1 SOLDIER' : 'SQUAD FULL: HEALED'; if (text[0] === 'S') this.healAll() }
     else if (rw === 'heal') { this.healAll(); text = 'SQUAD HEALED' }
     else if (rw === 'grenade') { this.grenade(c.x,c.z-2.9,run.raid?5.5:this.L.site===3?13:10) }
-    if(text)UI.banner(text, REWARDS[rw].color)
+    if(text)UI.note(text, REWARDS[rw].color, 1.5)
     if (this.firstCrate === c && UI.hintText==='crate') { Save.d.tut |= 2; UI.hint(null) }
   },
   healAll() { for (const s of this.squad) if (s.alive) { s.hp = s.max; FX.heal(s.x, s.z) } },
@@ -1068,7 +1069,7 @@ const Game = {
           if (hf.opt.kind === 'add') {
             const k = this.addTemp(hf.opt.v)
             Sound.gate(); Sound.pickup()
-            UI.banner(k ? '+' + k + (k > 1 ? ' SOLDIERS' : ' SOLDIER') : 'SQUAD FULL', '#16c98a')
+            UI.note(k ? '+' + k + (k > 1 ? ' SOLDIERS' : ' SOLDIER') : 'SQUAD FULL', '#16c98a', 1.5)
           } else Sound.gate()
           hf.used = true; hf.panel.material.opacity = 0.3
         }
@@ -1131,7 +1132,7 @@ const Game = {
       b.strafe*=-1
       b.plate=0
       FX.debris(b.x,4,b.z,16,[0xbb9458,0x47413a],5,.2)
-      UI.banner('ARMOR GONE','#ffbc69',.75)
+      UI.note('ARMOR GONE','#ffbc69')
     }
     // Give a stationary squad a full warning and an alternate defense.
     if(Math.abs(this.squadX-b.lastLane)>1){
@@ -1176,7 +1177,7 @@ const Game = {
       const strafing=(L.site===4 || b.stage===2) && b.z<BOSS_STOP-4
       if(Math.abs(b.x)>=3.1)b.strafe=-Math.sign(b.x)
       const vx=strafing ? b.strafe*(b.enraged?2.9:1.85) : U.clamp(this.squadX-b.x,-1,1)*.5
-      b.x=U.clamp(b.x+vx*h,-3.5,3.5)
+      const wide=Math.max(3.5,Math.abs(b.x)-h*2);b.x=U.clamp(b.x+vx*h,-wide,wide)
       b.throwT -= h
       if (b.throwT <= 0 && b.z < BOSS_STOP - 4) { b.state = 'throw'; b.actT = 0; b.released = false }
     } else if (b.state === 'throw') {
@@ -1188,8 +1189,16 @@ const Game = {
       }
       if (b.actT >= Chars.clipLen('throw')) { b.state = 'walk'; b.throwT = L.throwGap * (b.enraged ? .44 : .65) * U.rand(0.85, 1.15) }
     } else if (b.state === 'smash') {
-      // At the line: heavy claw swipes.
+      // At the line: heavy claw swipes. Between swings it steps toward the nearest soldier.
       b.actT += h * [1.15,.90,1.05,.95,1.45][L.site]
+      // Only when nobody is within reach, so a squad in front fights it as before.
+      const reach=[2.8,3.45,2.4,2.9,1.95][L.site]
+      let tx=this.squadX, best=1e9
+      for(const s of this.squad)if(s.alive && Math.abs(s.x-b.x)<best){best=Math.abs(s.x-b.x);tx=s.x}
+      if(best>reach*.85){
+        const step=(b.enraged?3.2:2.4)*h
+        b.x=U.clamp(b.x+U.clamp(tx-b.x,-step,step),-(World.LANE-.6),World.LANE-.6)
+      }
       if (!b.hitDone && b.actT >= SCRATCH_HIT) {
         b.hitDone = true
         FX.shake = 0.55; Sound.explode(false); Sound.attack()
@@ -1247,7 +1256,7 @@ const Game = {
           if (run.boost) run.boost += .75
           else run.charge = Math.min(100,run.charge+25)
           run.coins += 4
-          UI.banner('CLOSE CALL  +4', '#96f9ff', .8)
+          UI.note('CLOSE CALL  +4', '#96f9ff')
           Sound.rack()
         }
         Encounters.impact(r); Sound.explode(false)

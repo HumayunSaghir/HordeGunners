@@ -510,3 +510,9 @@ button:focus-visible,input:focus-visible {outline:3px solid #fff;outline-offset:
  .mtop #bChest {grid-column:1/-1;justify-content:center;height:44px;padding:0 6px;font-size:11px;order:3}
 }
 #menu .btn.isNew .badge {display:none}
+
+/* Small top label for minor moments; big centre banners are kept for key beats. */
+#note{position:absolute;left:50%;top:calc(var(--sat,0px) + 70px);transform:translateX(-50%);padding:.34em .9em;border-radius:4px;background:#0b1319d9;border:1px solid #ffffff22;font:800 clamp(12px,2.1vmin,17px)/1.15 var(--heavy);letter-spacing:.06em;white-space:nowrap;opacity:0;pointer-events:none}
+#note.on{animation:note var(--nd,1.3s) ease-out forwards}
+@keyframes note{0%{opacity:0;transform:translate(-50%,-6px)}12%{opacity:1;transform:translate(-50%,0)}78%{opacity:1}100%{opacity:0}}
+#fieldPick:not([hidden])~#note{display:none}

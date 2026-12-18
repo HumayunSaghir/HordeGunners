@@ -19,7 +19,7 @@ const Ops={
     // A fast sweep can finish the horde before late cargo reaches the road.
     const second=Game.L.ev.filter(e=>e.k==='crate')[1]
     if(second && (r.gold||r.event==='rescue'))second.t=Math.min(11,second.t)
-    r.nextPick=32
+    r.nextPick=36
     r.taken=[]
     r.ranks=d.mastery.map(k=>this.rank(k))
     r.xp=new Uint32Array(20)
@@ -102,7 +102,7 @@ const Ops={
         z.armor=z.armored=true;z.model=3;z.limp=false
         z.look.c0=rgb(0x84b2de);z.speed*=.84;z.scale*=1.09
       }
-      UI.banner('ARMORED ZOMBIES','#b4e4ff',.9)
+      UI.note('ARMORED ZOMBIES','#b4e4ff',1.6)
     }else if(r.event==='air'){
       r.flyAt=Game.t;r.volleyAt=0;r.rockets=[];r.shots=0;r.aimed=new Set()
       r.air=this.flightPath()

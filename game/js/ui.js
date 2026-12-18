@@ -435,11 +435,21 @@ const UI = {
   // Minor banners (streaks) never cut off a callout that is still on screen.
   banner(text, color, dur, minor) {
     const now = performance.now()
-    if (minor && now < (this._bannerUntil || 0)) return
+    if (minor) return this.note(text, color, dur)
     if (!minor) this._bannerUntil = now + (dur || 1.2) * 700
     const b = U.$('#banner')
     b.textContent = text; b.style.color = color || '#fff'
     b.style.setProperty('--bd', (dur || 1.2) + 's')
+    b.classList.remove('on'); void b.offsetWidth; b.classList.add('on')
+  },
+  // Minor moments: a small label under the progress bar, never over the horde.
+  note(text, color, dur) {
+    const now = performance.now()
+    if (now < (this._noteUntil || 0) && !(dur > 1.2)) return
+    this._noteUntil = now + 650
+    const b = U.$('#note')
+    b.textContent = text; b.style.color = color || '#fff'
+    b.style.setProperty('--nd', (dur || 1.3) + 's')
     b.classList.remove('on'); void b.offsetWidth; b.classList.add('on')
   },
   toast(text) {

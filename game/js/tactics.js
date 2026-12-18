@@ -60,7 +60,7 @@ const Tactics={
       r.options.splice(Math.floor(r.roll()*4),1)
     }
     r.offered=true
-    r.nextPick=Game.t+32
+    r.nextPick=Game.t+36
     r.expiry=Game.t+7
     const box=U.$('#fieldPick')
     r.options.forEach((id,i)=>{
@@ -81,7 +81,7 @@ const Tactics={
     U.$('#fieldPick').hidden=true
     grant(r)
     Sound.pickup()
-    UI.banner(name.toUpperCase(),'#8cfaff',.85)
+    UI.note(name.toUpperCase(),'#8cfaff')
   },
   // Existing rows peel off as a pack. No extra units or off-screen spawns.
   rally(r){
@@ -97,7 +97,7 @@ const Tactics={
       z.pack=true
     }
     if(size){
-      UI.banner(cross?'SIDE ATTACK':side>0?'RIGHT AMBUSH ›':'‹ LEFT AMBUSH','#ffb268',1)
+      UI.note(cross?'SIDE ATTACK':side>0?'RIGHT AMBUSH ›':'‹ LEFT AMBUSH','#ffb268',1.6)
       Sound.signal(side)
     }
     r.nextRush=Game.t+8.5
@@ -174,7 +174,7 @@ const Tactics={
         r.charge=Math.min(100,r.charge+15)
         r.coins+=3
         UI.floatText('DODGE +3',Game.squadX,2,0,'#89faff',1)
-      }else if(r.guard){r.guard=false;UI.banner('BLOCKED','#8cefff',.6)}
+      }else if(r.guard){r.guard=false;UI.note('BLOCKED','#8cefff')}
       else for(const s of hit)Game.damageSoldier(s,a.power)
       const color=[0x49c8ff,0xffac49,0xc3edff,0xff8420,0xd365ff][a.site]
       for(let j=-1;j<=2;j++){
@@ -213,13 +213,13 @@ const Tactics={
         z.speed=Math.max(4.15,z.speed)
         z.steer=3.2
       }
-      if(r.remaining>1)UI.banner('FINAL WAVE','#ffd282',.8)
+      if(r.remaining>1)UI.note('FINAL WAVE','#ffd282',1.5)
     }
     if(r.remaining>18 && Game.t>=r.nextRush)this.rally(r)
     if(r.remaining>24 && Game.t>=r.nextHazard && !r.options)this.warn(r,L.site)
     // A first-sector tutorial tip is read before the picker replaces it.
     const tip=(UI.hintText && Game.t<UI.hintUntil)||(r.n===1 && !(Save.d.tut&4))
-    if(((!r.offered && r.remaining<L.total*.57) || Game.t>=r.nextPick) && !r.options && !r.ground.length && r.remaining>18 && !tip)this.offer(r)
+    if(((!r.offered && r.remaining<L.total*.57 && Game.t>8) || Game.t>=r.nextPick) && !r.options && !r.ground.length && r.remaining>18 && !tip)this.offer(r)
     this.ground(r)
   },
   boss(b){
@@ -236,7 +236,7 @@ const Tactics={
       FX.debris(x,4,b.z,12,[0xe67934,0x443735],6,.19)
       Sound.plate()
       Game.run.plates++
-      UI.banner('ARMOR BROKEN','#ffe194',.64)
+      UI.note('ARMOR BROKEN','#ffe194')
       Game.hitStop=Math.max(Game.hitStop||0,.1);FX.shake=Math.max(FX.shake,.35)
       return dmg+b.max*.065
     }
