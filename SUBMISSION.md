@@ -7,7 +7,7 @@ Review build. The existing store media shows the earlier version. Hold all cover
 **Title:** Horde Gunners
 
 **Short description** (one line):
-Defend a suspension bridge against a zombie horde. Collect supplies on the blue rail, shoot open explosive containers and dodge a giant’s attacks.
+Defend a suspension bridge against a zombie horde. Shoot the blue targets to earn guns and supplies, shoot open explosive containers and dodge a giant’s attacks.
 
 **Full description:**
 Horde Gunners is a fast arcade squad shooter. Your soldiers hold a bridge above a ruined city and fire on their own. Slide them left and right while the horde shambles, runs and sprints toward you. Watch the edges of the screen for flanking runners. Charge Overdrive through time and kills, then trigger four seconds of rapid fire. Every level ends with a giant boss that hurls debris you have to dodge.

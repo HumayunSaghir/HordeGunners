@@ -81,6 +81,9 @@ const Bullets = {
         aim = U.clamp(Math.atan2(dx,dz), -.28, .28)
       }
     }
+    // Aim the left flank at the actual target. Keep the inside flank fighting.
+    if(Game.run.supply && !Game.run.railLock && Game.squadX < -3.2 && mx < -3.5)
+      aim=Math.atan2(-5.84-mx,mz+4.77)
     for (let k = 0; k < W.n; k++) {
       const a = (Game.squadX>2.65 && Ents.crates.length ? 0 : aim) + (W.n > 1 ? (k / (W.n - 1) - 0.5) * W.spread + U.rand(-0.02, 0.02) : U.rand(-W.spread, W.spread))
       const sp = W.speed * (W.flame ? U.rand(0.9, 1.1) : 1)
@@ -109,6 +112,15 @@ const Bullets = {
           B.gmask[i] |= bit
           G.gateHit(h, gx, g.z)
           this.multiply(i, h.opt.v)
+        }
+      }
+      // Interpolate the crossing so fast rounds and piercing shots count exactly once.
+      if(G.run.supply && !G.run.railLock && !G.run.bossKilled && z0>-4.77 && z1<=-4.77){
+        const x=x0+(x1-x0)*(z0+4.77)/(z0-z1)
+        if(x>=-6.85 && x<=-5.05){
+          G.hitSupply(x)
+          B.kill(k)
+          continue
         }
       }
       // Crates block bullets.

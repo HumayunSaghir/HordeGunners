@@ -98,9 +98,14 @@ const Game = {
 
   // Draws one frame with every kind of object so shaders compile before PLAY (no stutter later).
   warmUp() {
-    const z = [Ents.spawnZombie(0, 0, -20, 1), Ents.spawnZombie(1, 1, -20, 1), Ents.spawnZombie(2, -1, -20, 1)]
+    const z = [-3,-10,-24].flatMap(depth=>[0,2,3].map(model=>{
+      const unit=Ents.spawnZombie(model===3?2:0,0,depth,1)
+      unit.model=model
+      return unit
+    }))
     const c = Ents.makeCrate(2, -15, 'weapon', 5), b = Ents.makeCrate(-2, -15, 'grenade', 5)
     for (const k of Object.keys(REWARDS)) Ents.crateIcon(k)
+    for(const w of [2,3,6,7])Icons.gun(WEAPONS[w].gun,216,90)
     const g = Ents.makeGate(-25, { kind: 'mul', v: 2, label: '×2' }, { kind: 'add', v: 1, label: '+1' })
     Ents.makeBoss(-30, 10, 'x', 0)
     const s = [Ents.makeSoldier(0, false)]
@@ -341,7 +346,9 @@ const Game = {
     if (!raid) {
       this.run.rateMul *= this.run.wpn===0 ? 2.4 : 1.14
       this.run.rail = 0
+      this.run.railLock = 0
       this.run.rewards = 0
+      this.nextSupply()
     }
     this.run.startN = this.squad.length
     if (!raid) this.bonusRecruit = 0
@@ -470,9 +477,9 @@ const Game = {
     }
     const count=Math.min(14,9+Math.floor(n/3))
     for(let t=1.5;t<dur-3;t+=.75)for(let j=0;j<count;j++){
-      ev.push({k:'z',t:t+j*.065,type:r()<Math.min(.28,.04*n)?1:0,x:R(-4.5,4.3),z:R(-24,-21)})
+      ev.push({k:'z',t:t+j*.065,type:r()<Math.min(.28,.04*n)?1:0,x:R(-4.5,4.3),z:R(-27,-24)})
     }
-    ev.push({t:dur*.48,k:'z',type:2,x:-3.1,z:-20,giant:true})
+    ev.push({t:dur*.48,k:'z',type:2,x:-3.1,z:-27,giant:true})
     for(const t of [dur*.37,dur*.72]){
       const side=r()<.5?-1:1
       ev.push({t:t-1.7,k:'warning',side})
@@ -490,6 +497,49 @@ const Game = {
   },
 
   // ---------------- simulation ----------------
+  nextSupply(){
+    const run=this.run, gun=run.wpn
+    // Keep permanent upgrades. A full squad or a maxed weapon gets a useful alternative.
+    const weapons=[2,3,6,7], next=weapons.find(i=>i>gun)
+    const supplies=[
+      next ? {name:WEAPONS[next].name, gun:next, hits:[0,0,20,35,0,0,55,70][next]} : {name:'Power +15%',icon:'damage',hits:48},
+      this.aliveCount()<MAX_SQUAD ? {name:'+1 Gunner',icon:'shooter',hits:30} : {name:'Heal',icon:'heal',hits:30},
+      {name:'Rate +10%',icon:'rate',hits:40},
+      {name:'Medkit',icon:'heal',hits:24}
+    ]
+    run.supply=supplies[run.rewards%4]
+  },
+  hitSupply(x){
+    const r=this.run, item=r.supply
+    if (!item || r.railLock || r.bossKilled) return
+    FX.spark(x,1.45,-4.7,0x75efff)
+    Sound.rail(++r.rail/item.hits)
+    if(r.rail<item.hits)return
+    let label=item.name.toUpperCase()
+    if(item.gun && r.wpn<item.gun){
+      if(!r.wpn)r.rateMul*=1.14/2.4
+      r.wpn=item.gun
+      Sound.rack()
+      for(const s of this.squad)s.fireT=Math.min(s.fireT,.12)
+    }else if(item.icon==='shooter' && this.addTemp(1)){
+      label='+1 GUNNER'
+    }else if(item.icon==='heal'){
+      this.healAll()
+      label='SQUAD HEALED'
+    }else if(item.icon==='rate'){
+      r.rateMul*=1.1
+    }else{
+      r.dmgMul*=1.15
+      label='POWER +15%'
+    }
+    FX.pop(-5.8,2,-4.9,0x65faff)
+    UI.banner(label,'#88faff',.9)
+    Sound.pickup()
+    r.rail=0
+    r.railLock=.75
+    r.rewards++
+    this.nextSupply()
+  },
   overdrive() {
     const r = this.run
     if (!Input.enabled || this.state !== 'play' || r.bossKilled || r.charge < 100 || r.boost > 0) return
@@ -535,8 +585,9 @@ const Game = {
         zb.coin = Math.random()<.17 ? 1 : 0
         if (e.front) { zb.speed *= .81; zb.scale*=1.055 }
         if (e.giant) {
-          zb.scale=5.28; zb.sx=1.30; zb.r=1.52; zb.speed=.64
+          zb.scale=5.28; zb.sx=1.14; zb.r=1.52; zb.speed=.64
           zb.hp=zb.max=125*L.hpMul; zb.coin=10; zb.steer=.18
+          if(e.t>0)zb.entry=1
         } else if (!e.type) zb.hp=zb.max=2.5*L.hpMul
       }
       this.pending.shift()
@@ -548,23 +599,7 @@ const Game = {
     if (window.__bot) window.__bot(h) // automated tests only
     this.squadX = U.clamp(this.squadX + dx, -lim, lim)
     this.layoutSquad(h)
-    if (!run.raid && !run.bossKilled) {
-      // Hold the squad at the cyan edge to cash in a supply segment.
-      if (this.squadX < -3.28) {
-        run.rail += h
-        if(run.rail>=1.65){
-          run.rail=0
-          const reward=run.rewards++%4
-          let label
-          if(reward===0){run.dmgMul*=1.16; label='DAMAGE +16%'}
-          if(reward===1){label=this.addTemp(1)?'+1 GUNNER':'SQUAD HEALED'; if(label==='SQUAD HEALED')this.healAll()}
-          if(reward===2){run.charge=100;label='OVERDRIVE READY'}
-          if(reward===3){this.healAll();label='SQUAD HEALED'}
-          UI.banner(label,'#88faff',.95)
-          Sound.pickup()
-        }
-      }
-    }
+    if (!run.raid) run.railLock = Math.max(0,run.railLock-h)
 
     // Shooting.
     run.boost = Math.max(0, run.boost-h)
@@ -639,6 +674,10 @@ const Game = {
     const live = Ents.live
     for (let i = live.length - 1; i >= 0; i--) {
       const zb = live[i], T0 = ZTYPES[zb.type]
+      if(zb.entry){
+        zb.entry=Math.max(0,zb.entry-h*.54)
+        zb.z+=h*3.78*zb.entry*2
+      }
       zb.flash = Math.max(0, zb.flash - h)
       if (zb.burn > 0) { zb.burn -= h; if (Math.random() < h * 10) FX.fire(zb.x, 1.2 * zb.scale, zb.z, 0.8) }
       if (zb.state === 'attack') {
@@ -671,7 +710,7 @@ const Game = {
       zb.x = U.clamp(zb.x + zb.vx * h, -5.6, 5.6)
       zb.z += dirz * v * h
       zb.yaw = U.damp(zb.yaw, Math.atan2(zb.vx, dirz * v), 8, h)
-      zb.animT += h * (zb.scale>3 ? .43 : v/(T0.nat*zb.scale))
+      zb.animT += h * (zb.scale>3 ? .43+.51*zb.entry : v/(T0.nat*zb.scale))
       zb.groanT -= h
     }
   },
@@ -759,6 +798,8 @@ const Game = {
     if (rw === 'weapon') {
       if (run.wpn < FLAME) { if(!run.raid && !run.wpn) run.rateMul *= 1.14/2.4; run.wpn++; text = WEAPONS[run.wpn].name.toUpperCase() + '!'; Sound.rack(); for (const s of this.squad) s.fireT = 0.25 }
       else { run.dmgMul *= 1.25; text = 'DAMAGE +25%' }
+      // A red weapon crate can overtake the displayed weapon. Keep accumulated hits.
+      if(run.supply?.gun<=run.wpn)this.nextSupply()
     } else if (rw === 'rate') { run.rateMul *= 1.2; text = 'FIRE RATE +20%' }
     else if (rw === 'damage') { run.dmgMul *= 1.25; text = 'DAMAGE +25%' }
     else if (rw === 'shooter') { text = this.addTemp(1) ? '+1 GUNNER' : 'SQUAD FULL: HEALED'; if (text[0] === 'S') this.healAll() }
@@ -818,7 +859,7 @@ const Game = {
     const L = this.L
     // A bigger squad meets a tougher boss, so the fight always lasts.
     const hp = Math.round(L.bossHp * (0.55 + 0.1 * this.aliveCount()))
-    const b = Ents.makeBoss(-25, hp, L.bossName, L.n)
+    const b = Ents.makeBoss(-36, hp, L.bossName, L.n)
     b.x = this.squadX * 0.5; b.throwT = 4; b.minionT = L.minionT
     UI.bossBar(true, 1, L.bossName)
     // Crates still far down the street would shield the boss: they burst open with their reward.
@@ -848,9 +889,9 @@ const Game = {
     const speed = Math.min(1.5, 0.9 + 0.05 * n) * (b.enraged ? 2.4 : 1.45)
     if (b.state === 'walk') {
       if (b.z < BOSS_STOP) {
-        b.z = Math.min(BOSS_STOP, b.z + speed * h)
+        b.z = Math.min(BOSS_STOP, b.z + (speed + Math.max(0,-25-b.z)*1.35) * h)
         const previous = b.animT
-        b.animT += h * speed / (0.88 * b.scale)
+        b.animT += h * (speed + Math.min(2,Math.max(0,-25-b.z))) / (0.88 * b.scale)
         if (Math.floor(previous*2) !== Math.floor(b.animT*2)) {
           const weight = U.clamp(1+b.z/46,.12,1)
           FX.shake = Math.max(FX.shake, .18*weight)
@@ -958,7 +999,7 @@ const Game = {
       Save.d.tut|=2; UI.hint('Shoot the red container for a blast',false,2.8,'crate')
     }
     if(!this.run.raid && (Save.d.tut&1) && !(Save.d.tut&4) && this.hintT>6){
-      Save.d.tut|=4; UI.hint('Hold left on blue to earn rewards',false,3,'rail')
+      Save.d.tut|=4; UI.hint('Shoot the blue target to unlock supplies',false,3,'rail')
     }
   },
 

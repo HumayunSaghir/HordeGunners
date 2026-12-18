@@ -80,7 +80,7 @@ const Ents = {
     let zb = null
     for (const c of this.zombies) if (!c.alive && !c.dying) { zb = c; break }
     if (!zb) return null
-    zb.inSwing = false; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
+    zb.entry = 0; zb.inSwing = false; zb.frame = -1; zb.limp = type === 0 && Math.random() < .48; zb.guard = false; zb.alive = true; zb.dying = 0; zb.type = type; zb.x = x; zb.z = z; zb.vx = 0; zb.vz = 0
     zb.hp = zb.max = t.hp * hpMul; zb.speed = t.speed * U.rand(0.9, 1.1); zb.r = t.r; zb.dmg = t.dmg; zb.coin = t.coin
     zb.flash = 0; zb.yaw = 0; zb.scale = t.scale * U.rand(0.94, 1.06); zb.sx = t.sx
     zb.acc = 0; zb.numT = 0; zb.steer = t.steer; zb.burn = 0
@@ -325,7 +325,23 @@ const Ents = {
     const b = this.boss
     if (b) {
       const fr = this.fr
-      Infected.frame('bloated',b.dying?'Death':b.state==='walk'?'Walk':'Attack',b.dying || (b.state==='walk'?b.animT:b.actT),fr)
+      const clip=b.dying?'Death':b.state==='walk'?'Walk':'Attack'
+      const time=b.dying || (b.state==='walk'?b.animT:b.actT)
+      Infected.frame('bloated',clip,time,fr)
+      // Crossfade the last visible pose into each action and finish before rock release.
+      if(b.clip!==clip || time<b.previousTime){
+        b.fromFrame=b.lastFrame
+        b.blendStart=time
+        b.clip=clip
+      }
+      b.previousTime=time
+      const mix=(time-b.blendStart)/.18
+      if(b.fromFrame!==undefined && mix<1){
+        fr[1]=fr[fr[2]>.5?1:0]
+        fr[0]=b.fromFrame
+        fr[2]=mix*mix*(3-2*mix)
+      }
+      b.lastFrame=fr[fr[2]>.5?1:0]
       this.bc.push(b.x, b.y, b.z, b.yaw, b.scale, b.sx, fr, b.look, b.flash > 0 ? 0.3 : 0, 0)
       this.addShadow(b.x, b.z, 4.5)
     }

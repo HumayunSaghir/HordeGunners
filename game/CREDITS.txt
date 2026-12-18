@@ -5,7 +5,7 @@ Original game: design, code, levels, custom accessories, effects and interface m
 Zombie Walker, Rotten Zombie and Bloated Zombie including animations by vinish.dev
 https://vinish.dev/free-3d-models/zombies
 Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
-Changes include mesh reduction, texture atlasing, recoloring and animation edits. Added apron, cap, boots and cleaver.
+Changes include mesh reduction, texture atlasing, recoloring and animation edits. Added weathered apron, iron face guard, boots and cleaver.
 
 Other 3D models - CC0 1.0 (public domain)
   Human characters (Universal Base Characters) - Quaternius - https://quaternius.itch.io/universal-base-characters
@@ -17,10 +17,9 @@ Sound - CC0 1.0 (public domain)
   Gunshots: The Free Firearm Sound Library - https://opengameart.org/content/the-free-firearm-sound-library
   Other sound effects are synthesised in the game.
 
-Music - CC0 1.0 (public domain)
-  Menu: "Zombies Are Coming" by yd - https://opengameart.org/content/zombies-march
-  Battle: "Determined Pursuit" by Emma_MA - https://opengameart.org/content/determined-pursuit-epic-orchestra-loop
-  Boss: "Fast Fight" by Ville Nousiainen / Xythe - https://opengameart.org/content/fast-fight-battle-music
+Music
+  Menu: "Zombies Are Coming" by yd (CC0 1.0) - https://opengameart.org/content/zombies-march
+  Battle and boss themes composed and synthesised for Horde Gunners.
 
 Code
   three.js r160 - MIT License - Copyright (c) 2010-2023 three.js authors (see three-license.txt)

@@ -68,7 +68,7 @@ const World = {
     this.scene = scene; this.q = q
     Bridge.build(scene)
     const key = this.key = new T.DirectionalLight(0xffecd5,2.05)
-    key.position.set(-14, 26, 18); key.target.position.set(0, 0, -22)
+    key.position.set(-32, 31, 1); key.target.position.set(0, 0, -22)
     scene.add(key); scene.add(key.target)
     Object.assign(key.shadow.camera, { left: -26, right: 26, top: 40, bottom: -36, near: 5, far: 90 })
     key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03
@@ -119,7 +119,7 @@ const World = {
   },
   update(dt, time) {
     this.gunLight.intensity *= Math.exp(-dt*27)
-    this.key.intensity = 2.05 + (this.flash || 0)
+    this.key.intensity = 2.6 + (this.flash || 0)
     this.flash = Math.max(0, (this.flash || 0) - dt * 10)
     Bridge.rail.position.z=(time*2.8)%.48
   },

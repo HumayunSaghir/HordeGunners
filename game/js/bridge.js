@@ -13,25 +13,31 @@ const Infected = {
       const map=loader.load(model.map)
       map.flipY=false
       map.colorSpace=T.SRGBColorSpace
-      const mat=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide})
-      mat.onBeforeCompile=sh=>{
-        sh.uniforms.uBones={value:anim}
-        sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
-          ${SKIN_VERT}
-          attribute vec4 iC3; attribute vec4 iFx; varying float vFlash;`)
-          .replace('#include <beginnormal_vertex>',`
-            mat4 sk=skinAt(int(iAnim.x))*(1.-iAnim.z)+skinAt(int(iAnim.y))*iAnim.z;
-            vec3 objectNormal=normalize(mat3(sk)*normal);
-            vFlash=iC3.a*.39;
-          `).replace('#include <begin_vertex>',`
-            vec3 transformed=(sk*vec4(position,1.)).xyz;
-            transformed.z-=vFlash*.37*smoothstep(.8,1.65,position.y);
-            vColor.rgb*=.79+.26*fract(iFx.w*.38);
-          `)
-        sh.fragmentShader='varying float vFlash;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
-          'totalEmissiveRadiance+=vec3(1.,.19,.04)*vFlash;')
-      }
+      const normalMap=loader.load(model.normal)
+      normalMap.flipY=false
       for(const lod of ['near','far']){
+        const base={map,vertexColors:true,side:T.DoubleSide}
+        const mat=lod==='near'?new T.MeshStandardMaterial({...base,normalMap,normalScale:new T.Vector2(.84,.84),roughness:.69}):new T.MeshLambertMaterial(base)
+        mat.onBeforeCompile=sh=>{
+          sh.uniforms.uBones={value:anim}
+          sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
+            ${SKIN_VERT}
+            attribute vec4 iC3; attribute vec4 iFx; varying float vFlash;`)
+            .replace('#include <beginnormal_vertex>',`
+              mat4 sk=skinAt(int(iAnim.x))*(1.-iAnim.z)+skinAt(int(iAnim.y))*iAnim.z;
+              vec3 objectNormal=normalize(mat3(sk)*normal);
+              vFlash=iC3.a*.39;
+            `).replace('#include <begin_vertex>',`
+              vec3 transformed=(sk*vec4(position,1.)).xyz;
+              transformed.z-=vFlash*.37*smoothstep(.8,1.65,position.y);
+              float variation=fract(iFx.w*.38);
+              vColor.rgb*=mix(vec3(.64,.72,.78),vec3(1.09,.89,.81),variation);
+              vColor.rgb*=.67+.33*smoothstep(0.,.84,position.y);
+              vColor.rgb=mix(vColor.rgb,vec3(.18,.014,.008),.55*iFx.y*max(0.,sin(position.y*28.+position.x*23.+iFx.w)));
+            `)
+          sh.fragmentShader='varying float vFlash;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+            'totalEmissiveRadiance+=vec3(1.,.19,.04)*vFlash;')
+        }
         const g=new T.BufferGeometry(), src=model[lod], id=name+lod
         for(const [key,attr,type,n,norm] of [
           ['pos','position',Float32Array,3],['uv','uv',Float32Array,2],['si','aBone',Uint8Array,4],
@@ -48,24 +54,49 @@ const Infected = {
     const field=new T.InstancedMesh(geo,new T.MeshBasicMaterial({
       map:loader.load(data.sheet),alphaTest:.33,side:T.DoubleSide
     }),680)
-    const tick={value:0}
+    const tick={value:0},travel={value:0}
     field.material.map.colorSpace=T.SRGBColorSpace
     field.material.onBeforeCompile=sh=>{
-      sh.uniforms.tick=tick
-      sh.vertexShader='uniform float tick; attribute float offset;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
-        vMapUv.x=(vMapUv.x+mod(floor(tick+offset),8.))/8.;
-        vMapUv.y=.75+vMapUv.y/4.-step(4.,offset)*.25;`)
+      sh.uniforms.tick=tick;sh.uniforms.travel=travel
+      sh.vertexShader='uniform float tick,travel; attribute float offset;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+        vMapUv.x=(vMapUv.x+mod(floor(tick+offset),16.))/16.;
+        vMapUv.y=.5+vMapUv.y/2.-step(8.,offset)*.5;`)
+        .replace('#include <begin_vertex>',`
+          vec3 transformed=position;
+          float z=instanceMatrix[3].z;
+          float dz=-24.-mod(-24.-z-travel,40.)-z;
+          transformed.z+=dz/instanceMatrix[2].z;
+        `)
     }
     const offsets=[],d=new T.Object3D()
     for(let i=0;i<680;i++){
       d.position.set(-4.95+i%15*.77+wr(-.24,.24),1.02,-29-Math.floor(i/15)*.88+wr(-.42,.42))
       d.scale.setScalar(wr(.93,1.14));d.updateMatrix()
-      field.setMatrixAt(i,d.matrix);offsets.push(WR()*8)
+      field.setMatrixAt(i,d.matrix);offsets.push(WR()*16)
       field.setColorAt(i,new T.Color().setHSL(WR(),.13,wr(.52,.88)))
     }
     geo.setAttribute('offset',new T.InstancedBufferAttribute(new Float32Array(offsets),1))
-    this.field=field;this.tick=tick
+    this.field=field;this.tick=tick;this.travel=travel
+    field.frustumCulled=false
+    field.material.transparent=true
+    field.material.forceSinglePass=true
     scene.add(field)
+    // Targetable rear walkers share the atlas. Positions and collisions stay in the simulation.
+    const rearGeo=geo.clone(), phase=new T.InstancedBufferAttribute(new Float32Array(210),1)
+    rearGeo.setAttribute('phase',phase)
+    const rearMat=new T.MeshBasicMaterial({map:field.material.map,alphaTest:.38})
+    rearMat.onBeforeCompile=sh=>{
+      sh.vertexShader='attribute float phase;\n'+sh.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+        vMapUv.x=(vMapUv.x+mod(floor(phase),16.))/16.;
+        vMapUv.y=.5+vMapUv.y/2.-step(16.,phase)*.5;`)
+    }
+    this.rear=new T.InstancedMesh(rearGeo,rearMat,210)
+    this.rear.frustumCulled=false
+    this.rear.count=0
+    this.rear.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.phase=phase
+    this.dummy=d
+    scene.add(this.rear)
   },
   frame(name,clip,t,fr){
     const c=BRIDGE_CAST.models[name].clips[clip]
@@ -74,23 +105,42 @@ const Infected = {
     fr[0]=c.start+i;fr[1]=c.start+(i+1)%c.frames;fr[2]=x-i
   },
   render(ents){
-    this.tick.value=Game.state==='menu'?Game.clock*4:Game.t*4
-    this.field.visible=Game.state==='menu'||(Game.phase==='waves' && !Game.run?.raid)
-    this.field.position.z=Game.state==="menu"?0:Math.min(7,Game.t*1.3+3)+this.tick.value*.27%1.76
+    const menu=Game.state==='menu', time=menu?Game.clock:Game.t||0
+    this.tick.value=time*11
+    this.travel.value=time*1.21
+    this.field.visible=menu||(Game.phase==='waves' && !Game.run?.raid)
+    this.field.material.opacity=menu?1:U.clamp(((Game.L?.dur||0)-time)/3,0,1)
+    Bridge.rail.visible=menu||!Game.run?.raid
     for(const group of this.list)group.begin()
     const fr=ents.fr
+    let rearCount=0
+    const cutoff=Input.touchUI||ents.q===0?-15:-19
     for(const list of [ents.live,ents.dying]) for(const z of list){
       const name=z.type===2?'bloated':z.model===2?'rotten':'walker'
-      const near=z.model===4||z.type===2||(!z.guard&&z.z>-5&&ents.q>0)
+      const near=z.model===4||(z.type===2 && (z.scale>3||z.z>-12))||(!z.guard&&z.z>-5&&ents.q>0)
       const attacking=z.state==='attack'
       const clip=z.dying?'Death':z.guard?'Idle':attacking?'Attack':z.type===1||z.type===3?'Run':'Walk'
       const t=z.dying?z.dying:z.guard?z.animT:attacking?z.atkT/SCRATCH_LEN*BRIDGE_CAST.models[name].clips.Attack.dur:z.animT
+      if(z.type===0 && clip==='Walk' && z.z<cutoff && !z.flash && !z.burn){
+        const d=this.dummy
+        d.scale.setScalar(z.scale/1.27)
+        d.position.set(z.x,.91*z.scale,z.z)
+        d.updateMatrix()
+        this.rear.setMatrixAt(rearCount,d.matrix)
+        this.phase.array[rearCount++]=(name==='rotten'?16:0)+16*((t/BRIDGE_CAST.models[name].clips.Walk.dur)%1)
+        continue
+      }
       this.frame(name,clip,t,fr)
       if(z.dying && z.dying<.16 && z.frame>=0){
         fr[1]=fr[0];fr[0]=z.frame;fr[2]=z.dying/.16
       }else z.frame=fr[fr[2]>.5?1:0]
       this.groups[name+(near?'near':'far')].push(z.x,z.y,z.z,z.yaw,z.scale,z.sx,fr,z.look,z.flash*4,z.burn)
       if(!z.dying)ents.addShadow(z.x,z.z,z.scale*(z.type===2?.87:1.06))
+    }
+    this.rear.count=rearCount
+    if(rearCount){
+      this.rear.instanceMatrix.needsUpdate=true
+      this.phase.needsUpdate=true
     }
     for(const group of this.list)group.end()
   }
@@ -100,8 +150,10 @@ const Infected = {
 const Bridge = {
   build(scene){
     scene.background=new T.Color(0x9bd0ed)
-    scene.fog=new T.FogExp2(0x77b6d7,.009)
-    scene.add(new T.HemisphereLight(0xfff7ec,0x8c92b2,1.58))
+    scene.fog=new T.FogExp2(0x819aa9,.014)
+    scene.add(new T.HemisphereLight(0xe4edff,0x756d6a,1.06))
+    const rim=new T.DirectionalLight(0xbadfff,1.82)
+    rim.position.set(6,5,-11);scene.add(rim)
     const parts=[], box=(x,y,z,w,h,d,color)=>parts.push(Geo.P(Geo.box(w,h,d),color,x,y,z))
     const mesh=(a,material=new T.MeshLambertMaterial({vertexColors:true}))=>{
       const m=new T.Mesh(Geo.merge(a),material)
@@ -113,6 +165,24 @@ const Bridge = {
     for(let i=0;i<42000;i++){
       g.fillStyle=WR()<.5?'#473b3b25':'#ffffef38'
       g.fillRect(WR()*512,WR()*512,1+WR()*2,WR()*2)
+    }
+    // Scuffed concrete, road markings and dark tire tracks.
+    for(const x of [56,456]){
+      g.fillStyle='#f6cf7c9e';g.fillRect(x,0,5,512)
+      g.fillStyle='#37353358'
+      for(let j=0;j<550;j++)g.fillRect(x+wr(-2,6),WR()*512,WR()*3,WR()*4)
+    }
+    for(const x of [105,166,354,415]){
+      for(let i=0;i<45;i++){
+        g.fillStyle='#201a1620'
+        g.fillRect(x+wr(-10,10),WR()*512,wr(.2,2),wr(10,170))
+      }
+    }
+    for(let i=0;i<13;i++){
+      let x=WR()*512,y=WR()*512
+      g.strokeStyle='#271e1c69';g.lineWidth=wr(.4,1.4);g.beginPath();g.moveTo(x,y)
+      for(let j=0;j<14;j++)g.lineTo(x+=wr(-4,8),y+=wr(-4,4))
+      g.stroke()
     }
     g.fillStyle='#44393744'
     for(const x of [1,510])g.fillRect(x,0,2,512)

@@ -1,5 +1,5 @@
 // Sound: real gunshot recordings per weapon (CC0, The Free Firearm Sound Library), three music
-// tracks (CC0, see credits) that cross-fade between menu, battle and boss, and synthesised effects.
+// tracks (see credits) that cross-fade between menu, battle and boss, and synthesised effects.
 // Audio starts after the first user input (browser rule). The platform's mute setting wins over the
 // game's own toggle; during ads the whole audio context is suspended.
 'use strict'
@@ -30,7 +30,7 @@ const Sound = {
     this.sfxBus = c.createGain(); this.sfxBus.connect(this.master)
     this.musicBus = c.createGain(); this.musicBus.connect(this.master)
     // Short room reverb for gunshots and explosions (a street between buildings).
-    this.verb = c.createConvolver(); this.verb.buffer = this.impulse(1.4, 2.6)
+    this.verb = c.createConvolver(); this.verb.buffer = this.impulse(.86, 3.1)
     this.verbSend = c.createGain(); this.verbSend.gain.value = 0.22
     this.verbSend.connect(this.verb); this.verb.connect(this.sfxBus)
     const n = c.sampleRate, buf = c.createBuffer(1, n, n), d = buf.getChannelData(0)
@@ -40,7 +40,7 @@ const Sound = {
     const rain = c.createBufferSource(), wind = c.createBiquadFilter(), level = c.createGain()
     rain.buffer = buf; rain.loop = true
     wind.type = 'lowpass'; wind.frequency.value = 1400
-    level.gain.value = .055
+    level.gain.value = .024
     rain.connect(wind); wind.connect(level); level.connect(this.sfxBus); rain.start()
     // Continuous flamethrower roar with crackle, faded in while the squad uses the flamethrower.
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true
@@ -133,7 +133,7 @@ const Sound = {
     if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t + dur)
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur)
     s.connect(f); f.connect(g); g.connect(bus || this.sfxBus)
-    s.start(t, Math.random() * 0.8, dur + 0.05)
+    s.loop=true; s.start(t, Math.random() * 0.8, dur + 0.05)
     return g
   },
   tone(t, type, f0, f1, dur, gain, bus, attack) {
@@ -171,11 +171,16 @@ const Sound = {
     if (list && list.length && active < 7) {
       const e = list[Math.floor(Math.random() * list.length)]
       const rate = (key === 'lmg' ? 0.93 : 1) * U.rand(0.95, 1.05)
-      const src = this.sample(e, t, v * 0.75, rate, x ? U.clamp(x / 9, -0.5, 0.5) : 0, key === 'sniper' || key === 'shotgun' ? 0.5 : 0.3)
+      const src = this.sample(e, t, v * 0.61, rate, x ? U.clamp(x / 9, -0.5, 0.5) : 0, key === 'sniper' || key === 'shotgun' ? 0.5 : 0.3)
       this.voices[key] = active + 1
       src.onended = () => { this.voices[key]-- }
-      // A deeper body under fast guns so a full squad sounds heavy.
-      if (n > 2 && key !== 'pistol') this.tone(t, 'sine', 120, 45, 0.08, 0.12 * Math.min(2, n / 3))
+      // Body, delayed bolt action and a short open-air reflection.
+      const heavy=key==='shotgun'||key==='sniper'
+      if(this.ok('report',heavy?.13:.085)){
+        this.tone(t,'sine',heavy?146:198,heavy?38:68,heavy?.22:.106,v*(heavy?.39:.22))
+        this.noiseHit(t+.031,.043,'highpass',3650,.9,.073,2200)
+        this.noiseHit(t+.104,.27,'bandpass',1180,.76,.085,395,this.verbSend)
+      }
     } else if (!list || !list.length) {
       // Fallback while the recordings decode.
       this.noiseHit(t, 0.09, 'bandpass', 2300, 1.1, 0.3 * v); this.tone(t, 'square', 300, 90, 0.06, 0.06 * v)
@@ -191,6 +196,13 @@ const Sound = {
     if (!this.ok('hit', 0.04)) return
     const t = this.ctx.currentTime
     this.noiseHit(t, 0.05, 'lowpass', U.rand(1400, 2200), 1.4, 0.11, 300); this.tone(t, 'sine', U.rand(160, 220), 70, 0.05, 0.06)
+  },
+  rail(progress) {
+    if(!this.ok('rail',.065))return
+    const t=this.ctx.currentTime,f=510*Math.pow(2,progress)
+    this.noiseHit(t,.042,'bandpass',3500,1.6,.19,1400)
+    this.tone(t,'sine',f,f*.97,.18,.11)
+    this.tone(t,'sine',f*2.68,f*2.6,.073,.04)
   },
   crate() {
     if (!this.ok('crate', 0.05)) return
@@ -227,12 +239,15 @@ const Sound = {
   groan(far, pan = 0) {
     if (!this.ok('groan', 0.7)) return
     const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain()
-    const base = U.rand(70, 115), dur = U.rand(0.9, 1.7)
+    const base = U.rand(56, 87), dur = U.rand(0.9, 1.7)
     o.type = 'sawtooth'; o.frequency.setValueAtTime(base, t); o.frequency.linearRampToValueAtTime(base * U.rand(0.65, 0.85), t + dur)
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = U.rand(5, 9); lg.gain.value = base * 0.08; lfo.connect(lg); lg.connect(o.frequency)
     const f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), mix = c.createGain()
     f1.type = 'bandpass'; f1.frequency.setValueAtTime(U.rand(500, 700), t); f1.frequency.linearRampToValueAtTime(U.rand(350, 450), t + dur); f1.Q.value = 6
     f2.type = 'bandpass'; f2.frequency.setValueAtTime(U.rand(900, 1200), t); f2.Q.value = 8
+    const breath=c.createBufferSource()
+    breath.buffer=this.noise; breath.loop=true
+    breath.connect(f1); breath.connect(f2); breath.start(t); breath.stop(t+dur)
     o.connect(f1); o.connect(f2); f1.connect(mix); f2.connect(mix)
     const v = far ? 0.12 : 0.22
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
@@ -287,13 +302,17 @@ const Sound = {
     const curve = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; curve[i] = Math.tanh(x * 4) }
     ws.curve = curve
     o.type = 'sawtooth'; o.frequency.setValueAtTime(85, t); o.frequency.linearRampToValueAtTime(120, t + 0.3); o.frequency.exponentialRampToValueAtTime(40, t + 1.8)
-    o2.type = 'square'; o2.frequency.setValueAtTime(57, t); o2.frequency.exponentialRampToValueAtTime(28, t + 1.8)
+    o2.type = 'triangle'; o2.frequency.setValueAtTime(57, t); o2.frequency.exponentialRampToValueAtTime(28, t + 1.8)
     f.type = 'lowpass'; f.frequency.setValueAtTime(1000, t); f.frequency.exponentialRampToValueAtTime(220, t + 1.8)
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9)
     o.connect(ws); o2.connect(ws); ws.connect(f); f.connect(g); g.connect(this.sfxBus)
     const v = c.createGain(); v.gain.value = 0.7; g.connect(v); v.connect(this.verbSend)
     o.start(t); o2.start(t); o.stop(t + 2); o2.stop(t + 2)
-    this.noiseHit(t, 1.5, 'lowpass', 600, 1, 0.3, 150)
+    this.noiseHit(t,1.6,'lowpass',860,1.7,.52,122)
+    this.noiseHit(t+.14,1.23,'bandpass',1470,2.3,.31,358)
+    this.noiseHit(t+.37,1.8,'bandpass',660,1.8,.44,210,this.verbSend)
+    this.tone(t,'sine',94,33,1.1,.31)
+    this.groan(false,0)
   },
   click() { if (this.ok('click', 0.03)) { const t = this.ctx.currentTime; this.tone(t, 'sine', 1200, 700, 0.04, 0.09); this.noiseHit(t, 0.015, 'highpass', 4000, 1, 0.05) } },
   win() {
@@ -321,10 +340,11 @@ const Sound = {
     const tr = this.tracks[key]
     if (!tr || tr === 'loading' || this.curKey === key) return
     const c = this.ctx, t = c.currentTime
-    if (this.cur) { const old = this.cur; old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + 1.2); old.s.stop(t + 1.3) }
+    const fade=key==='boss'?.38:1.1
+    if (this.cur) { const old = this.cur; old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + fade); old.s.stop(t + fade+.1) }
     const s = c.createBufferSource(), g = c.createGain()
     s.buffer = tr.buf; s.loop = true; s.loopStart = tr.off; s.loopEnd = tr.off + tr.loop
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.2)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + fade)
     s.connect(g); g.connect(this.musicBus)
     s.start(t, tr.off)
     this.cur = { s, g }; this.curKey = key

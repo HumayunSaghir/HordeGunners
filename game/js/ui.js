@@ -457,13 +457,27 @@ const UI = {
       }else g.drawImage(Icons.get(c.reward,64),-radius*.42,-radius*.57,radius*.84,radius*.84)
       g.restore()
     }
-    if(!run.raid){
-      this.project(-5.86,2.2,-4.95,cam)
-      const x=Math.max(28,this._v.x),y=this._v.y
-      g.fillStyle='#06374acb';g.fillRect(x-27,y-17,54,28)
-      g.fillStyle='#62faff';g.fillRect(x-27,y+7,54*run.rail/1.65,4)
-      g.font='bold 12px Arial';g.textAlign='center';g.textBaseline='middle'
-      g.fillText(['+DMG','+1','BOOST','HEAL'][run.rewards%4],x,y-4)
+    if(run.supply && !run.bossKilled){
+      const item=run.supply
+      this.project(-5.94,1.55,-4.77,cam)
+      const size=U.clamp(Math.min(innerWidth/410,innerHeight/560),.81,1.35)
+      const x=Math.max(44*size,this._v.x),y=this._v.y
+      g.save()
+      g.translate(x,y);g.scale(size,size)
+      g.textAlign='center';g.textBaseline='middle'
+      g.fillStyle='#031826f5';g.strokeStyle=run.railLock?'#fff':'#53edff';g.lineWidth=2
+      g.beginPath();g.roundRect(-40,-55,80,86,8);g.fill();g.stroke()
+      g.fillStyle='#9cefff';g.font='bold 12px Arial'
+      g.fillText(item.name.toUpperCase(),0,-44,74)
+      if(item.gun){
+        g.fillStyle='#9ad8e3';g.fillRect(-37,-35,74,31)
+        g.drawImage(Icons.gun(WEAPONS[item.gun].gun,216,90),-36,-35,72,30)
+      }else g.drawImage(Icons.get(item.icon,64),-16,-36,32,32)
+      g.fillStyle='white';g.font='900 18px Arial'
+      g.fillText(run.rail+' / '+item.hits,0,10)
+      g.fillStyle='#215367';g.fillRect(-34,22,68,5)
+      g.fillStyle='#52faff';g.fillRect(-34,22,68*(run.railLock?run.railLock/.75:run.rail/item.hits),5)
+      g.restore()
     }
     // Floating numbers.
     const dt = Math.min(0.05, G.state === 'play' ? frameTime : 0)

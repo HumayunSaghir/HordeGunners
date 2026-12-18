@@ -2,7 +2,7 @@
 
 An original 3D squad shooter for CrazyGames. Plain JavaScript and Three.js r160, with no build step. It runs from `game/index.html`, even straight from the file.
 
-**Bridge campaign** starts with eight blue gunners. Hold the cyan strip on the left to collect a reward every 1.65 seconds. Fire into numbered containers on the right to trigger their payloads. The daily raid uses its own two-rifleman rules.
+**Bridge campaign** starts with eight blue gunners. Shoot the cyan target on the left. Each projectile counts once. The AK-47 takes 20 hits, followed by a gunner, fire rate and healing. Subsequent cycles offer higher weapons. Fire into numbered containers on the right to trigger their payloads. The daily raid uses its own two-rifleman rules.
 
 Run `node dev/bridge.cjs` to check the opening formation and both reward mechanics. The runtime includes prebuilt meshes, so no asset downloads are needed to play.
 
@@ -26,7 +26,7 @@ To rebake the imported rigs, download zombie-walker.glb, zombie-rotten.glb and z
 - `dev/bake/`: tools that turn the sources into `game/js/assets-*.js` and `music-*.js`
   - `node dev/bake/bake.cjs bake.html ASSET_CHARS game/js/assets-chars.js`: characters and animations
   - `node dev/bake/bake.cjs guns-bake.html ASSET_GUNS game/js/assets-guns.js`: guns
-  - `node dev/bake/audio-bake.cjs`: gunshots and music (MP3)
+  - `node dev/bake/audio-bake.cjs`: gunshots and music (MP3). Add --score to rebuild only the original combat themes.
 - `package.ps1`: builds `release/CrazyGames-Basic` (no ads) and `release/CrazyGames` (Full), plus zips
 - `store/`: covers and preview videos
 - `SUBMISSION.md`: form texts and an upload checklist

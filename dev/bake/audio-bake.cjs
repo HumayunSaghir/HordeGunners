@@ -21,8 +21,6 @@ const SHOTS = {
 // [file, trim start, trim end (s from the end), crossfade seconds for a seamless loop]
 const MUSIC = {
   menu: ['music/ZombiesAreComing.ogg', 0, 3.2, 2.5],
-  battle: ['music/determined_pursuit_loop.wav', 0, 0, 0.05],
-  boss: ['music/fight.ogg', 0, 1.2, 1.0],
 }
 
 const files = []
@@ -45,6 +43,8 @@ function mp3(chans, sr, kbps) {
 const srv = http.createServer((q, r) => { if (q.url === '/') return r.end('<body></body>'); const f = files[+q.url.slice(1)]; if (!f) { r.statusCode = 404; return r.end() } fs.createReadStream(path.join(SRC, f)).pipe(r) }).listen(0)
 ;(async () => {
   lame = await import('@breezystack/lamejs')
+  require('./score.cjs')(mp3)
+  if(process.argv.includes('--score')){srv.close();return}
   const b = await chromium.launch({ channel: 'chrome' }), p = await b.newPage()
   await p.goto('http://localhost:' + srv.address().port + '/')
   // Decode in the page and return Float32 PCM as base64.
