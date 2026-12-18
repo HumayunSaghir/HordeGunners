@@ -308,6 +308,23 @@ const Sound = {
     this.tone(t, 'sawtooth', 210, 120, 0.16, 0.08); this.noiseHit(t, 0.1, 'lowpass', 900, 1, 0.24)
   },
   fall() { if (this.ok('fall', 0.2)) { const t = this.ctx.currentTime; this.tone(t, 'sawtooth', 260, 70, 0.5, 0.1); this.noiseHit(t + 0.25, 0.25, 'lowpass', 400, 1, 0.35) } },
+  // Helicopter pass: chopping low noise that pans from right to left.
+  rotor(dur) {
+    if (!this.ok('rotor', 1)) return
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), chop = c.createGain(), g = c.createGain()
+    const lfo = c.createOscillator(), depth = c.createGain()
+    s.buffer = this.noise; s.loop = true
+    f.type = 'lowpass'; f.frequency.value = 520; f.Q.value = 1.2
+    lfo.type = 'square'; lfo.frequency.value = 15; depth.gain.value = .5; chop.gain.value = .5
+    lfo.connect(depth); depth.connect(chop.gain)
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.5, t + dur * .3)
+    g.gain.setValueAtTime(.5, t + dur * .6); g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+    s.connect(f); f.connect(chop); chop.connect(g)
+    let out = g
+    if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.setValueAtTime(.85, t); p.pan.linearRampToValueAtTime(-.85, t + dur); g.connect(p); out = p }
+    out.connect(this.sfxBus)
+    s.start(t); lfo.start(t); s.stop(t + dur + .1); lfo.stop(t + dur + .1)
+  },
   whoosh() { if (this.ok('whoosh', 0.2)) this.noiseHit(this.ctx.currentTime, 0.6, 'bandpass', 250, 2, 0.28, 1500) },
   roar() {
     if (!this.ok('roar', 1)) return

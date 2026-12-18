@@ -27,7 +27,12 @@ async function test(){
         Ops.update(r)
         Game.draw(.016)
         if(name==='armor')check(Ents.live.some(z=>z.armored),'armor')
-        if(name==='air')check(Ops.air.visible && r.blasts.length,'support')
+        if(name==='air'){
+          // The helicopter enters from the right and fires once it is over the road.
+          const p0=Ops.airPos(r,0),hits=Game.run.kills
+          for(let i=0;i<150;i++){Game.step(1/60);Game.draw(1/60)}
+          check(Ops.air.visible && r.shots>0 && p0.x>Ops.airPos(r,Ops.FLY).x && r.rockets.length+r.blasts.length+Game.run.kills-hits>0,'support')
+        }
         if(name==='collapse')check(Bridge.spans[0].position.y<-.6,'catwalk')
       }
       r.event='rescue';r.gold=true;r.cargoCount=1

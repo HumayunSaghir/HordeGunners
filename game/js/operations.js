@@ -104,7 +104,9 @@ const Ops={
       }
       UI.banner('ARMORED ZOMBIES','#b4e4ff',.9)
     }else if(r.event==='air'){
-      r.flyAt=Game.t;r.volleyAt=Game.t+.72
+      r.flyAt=Game.t;r.volleyAt=0;r.rockets=[];r.shots=0;r.aimed=new Set()
+      r.air=this.flightPath()
+      Sound.rotor(this.FLY)
       UI.banner('AIR SUPPORT','#99eeff',.85)
     }else if(r.event==='collapse'){
       r.dropAt=Game.t
@@ -122,13 +124,40 @@ const Ops={
       r.eventAt=Infinity
       this.trigger(r)
     }
-    if(r.flyAt!=null && Game.t-r.flyAt<3 && Game.t>=r.volleyAt){
-      r.volleyAt+=.48
-      const target=Ents.live.find(z=>z.z<-7 && z.z>-24)
-      if(target){
-        const {x,z}=target
-        r.blasts.push({x,z,r:1.32,travel:0})
-        FX.explosion(x,1,z,.56);Sound.explode(false)
+    if(r.flyAt!=null && r.air){
+      const fly=Game.t-r.flyAt, p=this.airPos(r,fly)
+      if(fly<this.FLY && Math.abs(p.x)<8.5 && Game.t>=r.volleyAt && r.shots<8){
+        r.volleyAt=Game.t+.26
+        // The zombie closest under the helicopter's path, a little ahead of it.
+        let target=null,best=1e9
+        for(const z of Ents.live){
+          if(z.z>-7 || z.z<-25 || r.aimed.has(z))continue
+          const d=Math.abs(z.x-(p.x-1.6))+Math.abs(z.z+15)*.35
+          if(d<best){best=d;target=z}
+        }
+        if(target){
+          r.aimed.add(target)
+          const side=r.shots++%2?1:-1
+          const sx=p.x-.2, sy=p.y-.35, sz=p.z+1.25*side
+          r.rockets.push({sx,sy,sz,x:sx,y:sy,z:sz,tx:target.x,tz:target.z,t0:Game.t,dur:.3+.04*Math.abs(target.z-sz)/10})
+          FX.add(FX.glow,sx-.6,sy,sz,-6,0,0,.08,1.3,.3,0xfff2c0,0xff7a20)
+          FX.add(FX.smoke,sx,sy,sz,2,.2,0,.5,.4,1.3,0xb8b0a8,0x6a6466,0,2,.5)
+          Sound.whoosh()
+        }
+      }
+      for(let i=r.rockets.length-1;i>=0;i--){
+        const k=r.rockets[i]
+        const u=Math.min(1,(Game.t-k.t0)/k.dur)
+        k.x=k.sx+(k.tx-k.sx)*u
+        k.z=k.sz+(k.tz-k.sz)*u
+        k.y=k.sy*(1-u)+.9*u+.8*Math.sin(u*Math.PI)*(1-u)
+        FX.add(FX.glow,k.x,k.y,k.z,0,0,0,.06,.55,.2,0xfff4c8,0xff8a30)
+        FX.add(FX.smoke,k.x,k.y,k.z,U.rand(-.3,.3),.4,U.rand(-.3,.3),.7,.25,.9,0xcfc6bd,0x77706e,0,1.5,.55)
+        if(u>=1){
+          r.rockets.splice(i,1)
+          r.blasts.push({x:k.tx,z:k.tz,r:1.45,travel:0})
+          FX.explosion(k.tx,1,k.tz,.62);Sound.explode(false)
+        }
       }
     }
     if(r.drone && Game.t>=r.droneAt && !r.bossKilled){
@@ -158,7 +187,23 @@ const Ops={
     }
     return dmg
   },
-  // One merged hull and a rotor per aircraft, allocated once on first use.
+  FLY:4.6,
+  // Start just past the right edge of the screen and leave past the left edge, at the helicopter's height.
+  flightPath(){
+    const cam=Game.cam, v=new T.Vector3(), y=6.8, z=-10.5
+    cam.updateMatrixWorld()
+    const nx=x=>v.set(x,y,z).project(cam).x
+    const a=nx(0), b=nx(1), per=b-a||.05
+    return {right:(1.18-a)/per+3.5, left:(-1.18-a)/per-3.5, y, z}
+  },
+  // Fast entry, slower over the horde while firing, fast exit.
+  airPos(r,fly){
+    const p=r.air, u=U.clamp(fly/this.FLY,0,1)
+    const s=u-.12/Math.PI*Math.sin(2*Math.PI*u)*1.3
+    const speed=1-.78*Math.cos(2*Math.PI*u)*.5
+    return {x:p.right+(p.left-p.right)*s, y:p.y+.25*Math.sin(fly*1.7), z:p.z+.9*Math.sin(u*Math.PI), speed, u}
+  },
+  // One merged hull and its rotors per aircraft, allocated once on first use.
   aircraft(drone){
     const hull=[],steel=0x324139,black=0x121922
     const box=(x,y,z,w,h,d,c)=>hull.push(Geo.P(Geo.box(w,h,d),c,x,y,z))
@@ -168,37 +213,68 @@ const Ops={
       for(const s of [-1,1])hull.push(Geo.P(Geo.cyl(.32,.32,.09,12),black,s*.7,.08,0))
       box(0,-.12,-.28,.21,.12,.1,0x71eeff)
     }else{
-      hull.push(Geo.P(Geo.ball(1,14,9),steel,0,0,0,0,0,0,0,1.78,.78,.82),
-        Geo.P(Geo.ball(1,12,8),0x1e3545,1,.19,0,0,0,0,0,.81,.55,.74),
-        Geo.P(Geo.cyl(.36,.1,3.75),steel,-2.6,.12,0,0,0,-Math.PI/2),
-        Geo.P(Geo.box(.46,1.24,.15),steel,-4.26,.61,0,0,0,.32))
-      box(0,.8,0,.2,.5,.2,black);box(-4.45,1.19,0,.47,.11,.19,0xff6429)
-      box(-.24,0,0,.55,.14,3.6,steel)
+      const olive=0x4a5a3c, dark=0x2c3527, glass=0x1d3a4c, P=Geo.P
+      hull.push(
+        P(Geo.ball(1,18,12),olive,0,0,0,0,0,0,0,1.85,.82,.8),            // body
+        P(Geo.ball(1,16,10),dark,-.5,-.22,0,0,0,0,0,1.5,.55,.74),        // belly
+        P(Geo.ball(1,16,10),glass,1.05,.2,0,0,0,0,0,.95,.58,.66),        // cockpit glass
+        P(Geo.ball(1,10,6),0x8fc2dc,1.35,.42,.22,0,0,0,0,.32,.12,.2),    // glint
+        P(Geo.ball(.2,10,8),black,1.72,-.42,0),                          // nose sensor
+        P(Geo.cyl(.34,.12,3.9,10),olive,-2.75,.18,0,0,0,-Math.PI/2),    // tail boom
+        P(Geo.box(.7,1.2,.1),olive,-4.5,.72,0,0,0,.42),                  // fin
+        P(Geo.box(.36,.06,1.5),olive,-4.05,.25,0),                       // tail plane
+        P(Geo.cyl(.09,.09,.45,8),black,0,1.02,0),                        // mast
+        P(Geo.cyl(.2,.2,.18,12),black,0,1.27,0))                         // hub
+      box(-.25,.72,0,1.7,.42,.78,dark)                                   // engine
+      box(-1.05,.74,0,.2,.3,.84,black)                                   // exhaust
+      box(-.15,-.08,0,.55,.08,2.8,dark)                                  // stub wings
       for(const s of [-1,1]){
-        box(0,-.19,1.48*s,1.42,.43,.4,black)
-        box(.72,-.19,1.48*s,.1,.39,.34,0xe2a440)
-        box(-.4,.64,.32*s,1.64,.36,.39,black)
-        box(-.22,.16,.78*s,.66,.39,.05,0x152b39)
+        hull.push(P(Geo.cyl(.19,.19,1.25,10),dark,-.1,-.3,1.3*s,0,0,-Math.PI/2),     // rocket pod
+          P(Geo.cyl(.19,.08,.22,10),0xc94a26,.62,-.3,1.3*s,0,0,-Math.PI/2),         // pod nose
+          P(Geo.cyl(.045,.045,3.3,6),black,-.25,-1.02,.66*s,0,0,-Math.PI/2))        // skid
+        box(.55,-.78,.62*s,.07,.48,.07,black);box(-.95,-.78,.62*s,.07,.48,.07,black)
+        box(-.2,.05,.79*s,.9,.42,.04,0x24303a)                                        // door window
+        box(.2,-.25,.81*s,.06,.06,.02,s<0?0xff3020:0x30ff60)                        // nav light
       }
+      box(-4.75,1.32,0,.36,.1,.14,0xff6429)
     }
     const craft=new T.Mesh(Geo.merge(hull),new T.MeshLambertMaterial({vertexColors:true}))
     if(!drone){
-      const rotor=new T.Mesh(Geo.merge([0,Math.PI/2].map(a=>Geo.P(Geo.box(7.8,.04,.15),black,0,0,0,0,a))),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.61}))
-      rotor.position.y=1.08;craft.add(rotor)
+      // children[0]: main blades, [1]: tail rotor, [2]: motion-blur disc.
+      const blades=[0,1,2,3].map(i=>Geo.P(Geo.box(3.9,.035,.22),black,1.95*Math.cos(i*Math.PI/2),0,-1.95*Math.sin(i*Math.PI/2),0,i*Math.PI/2,.06))
+      const rotor=new T.Mesh(Geo.merge(blades),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.5,depthWrite:false}))
+      rotor.position.y=1.36;craft.add(rotor)
+      const tail=new T.Mesh(Geo.merge([0,Math.PI/2].map(a=>Geo.P(Geo.box(.07,1.1,.04),black,0,0,0,0,0,a))),new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.6,depthWrite:false}))
+      tail.position.set(-4.62,.78,.12);craft.add(tail)
+      const disc=new T.Mesh(new T.CircleGeometry(3.95,40),new T.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.14,depthWrite:false,side:T.DoubleSide}))
+      disc.rotation.x=-Math.PI/2;disc.position.y=1.37;craft.add(disc)
     }
     Game.scene.add(craft)
     return craft
   },
   draw(r){
     const active=r&&!r.raid&&(Game.state==='play'||Game.state==='paused')
-    const fly=active && r.flyAt!=null ? Game.t-r.flyAt : Infinity
-    if(fly<3.6){
+    const fly=active && r.flyAt!=null && r.air ? Game.t-r.flyAt : Infinity
+    const flying=fly<this.FLY
+    if(flying){
       const m=this.air ||= this.aircraft(false)
-      m.position.set((fly-1.8)*9,5.6+Math.sin(fly*2)*.3,-14+fly)
-      m.rotation.set(.26,.18,-.13)
-      m.children[0].rotation.y=fly*38
+      if(!this.airShadow){
+        this.airShadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.15,depthWrite:false}))
+        this.airShadow.rotation.x=-Math.PI/2;Game.scene.add(this.airShadow)
+      }
+      const p=this.airPos(r,fly)
+      m.rotation.order='YZX'
+      // Faces left (its nose is local +x), nose dips with speed, gentle roll while it fires.
+      m.rotation.set(-.12*Math.sin(fly*2.3)-.06, Math.PI-.16, -(.1+.16*p.speed))
+      m.position.set(p.x,p.y,p.z)
+      m.scale.setScalar(1.1)
+      m.children[0].rotation.y=-fly*44
+      m.children[1].rotation.z=fly*70
+      this.airShadow.position.set(p.x+.6,.04,p.z+1.6)
+      this.airShadow.scale.set(2.5,1.05,1)
     }
-    if(this.air)this.air.visible=fly<3.6
+    if(this.air)this.air.visible=flying
+    if(this.airShadow)this.airShadow.visible=flying
     if(active && r.drone){
       const m=this.uav ||= this.aircraft(true)
       m.position.set(Game.squadX+.9,2.2+.12*Math.sin(Game.t*5),0)
