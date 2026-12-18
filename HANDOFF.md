@@ -115,3 +115,10 @@ Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 ## Plain words and horde look
 - Player text uses simple words: Play (was Deploy), Boost (Overdrive), Level (Sector), World (Tour), Map (Route), Missions (Field ops), Goals (old Missions screen), Daily battle (Daily raid), Soldiers (gunners), Zombies (infected), Gear (Loadout). Code ids such as `#bRaid` and save keys are unchanged.
 - Horde: nine abreast, columns 0.945 m and ranks 1.42 m apart with more jitter (`makeLevel`). Every zombie gets its own grimy clothing tint in the shader (`bridge.js`), distant flat cards get per-zombie shade and darker legs, and full 3D bodies are drawn out to z −26 (−32 high, −18 lean).
+
+## Launch pass (19 Dec 2026)
+- Menu music: the baked `music-menu.js` was silent (the MP3 encoder fails at 64 kbps stereo). It is now 96 kbps, and `dev/bake/audio-bake.cjs` refuses to save a silent track. `--menu` rebuilds only that file.
+- The first track downloads during the loading screen and is decoded before any input (`Sound.prepare`). Touch unlocks audio on finger lift, so pointerup, touchend and click also call `Sound.unlock`.
+- Revive ads: `Portal.reviveOffer()` allows one offer every 3 minutes (CrazyGames forbids one on every defeat).
+- Blood is dark green goo (PEGI 12). Colours: effects.js `blood`/`burst`, world.js `buildDecals`, bridge.js and chars.js shaders.
+- Covers: `node dev/cover.cjs <WxH> <out>` stages the lead zombie, horde and soldiers. Videos: `node dev/video.cjs`.

@@ -85,7 +85,7 @@ const World = {
     const g = c.getContext('2d')
     for (let i = 0; i < 26; i++) {
       const r = i === 0 ? 34 : U.rand(4, 16), a = Math.random() * 6.28, d = i === 0 ? 0 : U.rand(18, 52)
-      g.fillStyle = `rgba(${U.randi(70, 110)},6,8,${i === 0 ? 0.85 : 0.75})`
+      g.fillStyle = `rgba(${U.randi(38, 56)},${U.randi(52, 70)},14,${i === 0 ? 0.8 : 0.7})`
       g.beginPath(); g.ellipse(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r, r * U.rand(0.6, 1), a, 0, 7); g.fill()
     }
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace

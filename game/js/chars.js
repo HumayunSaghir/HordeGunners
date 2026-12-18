@@ -192,11 +192,11 @@ const PAINT_FRAG = `
     // Blood and grime on zombies.
     if (zombie) {
       float b = vnoise(p * 4.5 + vFx.w * 9.0) * 0.7 + vnoise(p * 13.0) * 0.3;
-      if (part < 7) c = mix(c, vec3(.083,.014,.012), smoothstep(.67,.8,b+vFx.y*.09));
+      if (part < 7) c = mix(c, vec3(.04,.055,.014), smoothstep(.67,.8,b+vFx.y*.09));
       if (part==0 && p.y>1.51){
         float marks = vnoise(p * 74.0 + vFx.w) + .4*vnoise(p*148.);
         c *= .6+.52*marks;
-        c = mix(c,vec3(.057,.016,.011),.74*smoothstep(.83,1.04,marks));
+        c = mix(c,vec3(.03,.04,.012),.74*smoothstep(.83,1.04,marks));
         if(p.z>.05) c *= .44+.56*smoothstep(.032,.054,length(vec2(p.x,(p.y-1.57)*1.3)));
       }
       c *= .66 + .34 * vnoise(p * 30.0);

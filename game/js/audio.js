@@ -19,6 +19,10 @@ const Sound = {
     if (this.ctx && !this.musicOn) { this.musicOn = true; this.playMusic() }
   },
 
+  // Builds the audio graph and decodes the music before any input, so the first tap is heard at once.
+  // Where the browser allows sound without a tap, the menu music simply starts.
+  prepare() { this.unlock() },
+
   create() {
     const AC = window.AudioContext || window.webkitAudioContext
     if (!AC) return
@@ -84,20 +88,20 @@ const Sound = {
     if (!S) return
     for (const k in S) { this.shots[k] = []; for (const b of S[k]) this.decode(b, (buf, off) => this.shots[k].push({ buf, off })) }
   },
-  // Music scripts are added after the menu is up (keeps the first load small). Works from file:// too.
-  preload() {
-    if (this.preloaded) return
-    this.preloaded = true
+  // Music scripts load after the game code. The track needed first is requested during the loading
+  // screen, the others once the menu is up. Works from file:// too.
+  wanted: Object.create(null),
+  preload(keys = ['menu', 'battle', 'boss']) {
     window.onMusicLoaded = k => this.musicReady(k)
-    for (const k of ['menu', 'battle', 'boss']) {
-      if (window.ASSET_MUSIC && window.ASSET_MUSIC[k]) continue
+    for (const k of keys) {
+      if (this.wanted[k]) continue
+      this.wanted[k] = true
       const s = document.createElement('script'); s.src = 'js/music-' + k + '.js'; s.async = true
       s.onerror = () => { }
       document.head.appendChild(s)
     }
   },
   loadMusic() {
-    this.preload()
     for (const k of ['menu', 'battle', 'boss']) if (window.ASSET_MUSIC && window.ASSET_MUSIC[k]) this.musicReady(k)
   },
   musicReady(k) {
@@ -379,11 +383,11 @@ const Sound = {
     const tr = this.tracks[key]
     if (!tr || tr === 'loading' || this.curKey === key) return
     const c = this.ctx, t = c.currentTime
-    const fade=key==='boss'?.38:1.1
+    const fade=!this.cur?.2:key==='boss'?.38:1.1, level=key==='menu'?1.5:1 // the menu track is mastered quieter
     if (this.cur) { const old = this.cur; old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + fade); old.s.stop(t + fade+.1) }
     const s = c.createBufferSource(), g = c.createGain()
     s.buffer = tr.buf; s.loop = true; s.loopStart = tr.off; s.loopEnd = tr.off + tr.loop
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + fade)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + fade)
     s.connect(g); g.connect(this.musicBus)
     s.start(t, tr.off)
     this.cur = { s, g }; this.curKey = key

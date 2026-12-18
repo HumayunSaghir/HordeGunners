@@ -42,7 +42,7 @@ const Infected = {
               float hue=fract(iFx.w*1.618+.13);
               vec3 grime=.6+.4*cos(6.2832*(hue+vec3(0.,.33,.67)));
               vColor.rgb*=mix(vec3(1.),grime,.42)*(.74+.22*fract(iFx.w*3.7));
-              vColor.rgb=mix(vColor.rgb,vec3(.18,.014,.008),.55*iFx.y*max(0.,sin(position.y*28.+position.x*23.+iFx.w)));
+              vColor.rgb=mix(vColor.rgb,vec3(.06,.085,.02),.55*iFx.y*max(0.,sin(position.y*28.+position.x*23.+iFx.w)));
             `)
           sh.fragmentShader='varying vec3 vMark; varying float vFlash;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',
             'totalEmissiveRadiance+=vMark+vec3(1.,.19,.04)*vFlash;')

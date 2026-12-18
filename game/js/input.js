@@ -75,8 +75,8 @@ const Input = {
     document.addEventListener('dblclick', e => e.preventDefault(), { passive: false })
     // First input anywhere unlocks audio (browsers require a user gesture).
     const unlock = () => { if (typeof Sound !== 'undefined') Sound.unlock() }
-    window.addEventListener('pointerdown', unlock, true)
-    window.addEventListener('keydown', unlock, true)
+    // Touch counts as a gesture only when the finger lifts, so listen for that too.
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock, true)
   },
 
   guessTouch() {

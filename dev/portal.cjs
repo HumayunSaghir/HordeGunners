@@ -130,6 +130,8 @@ const out = [], ok = (name, cond, info) => out.push((cond ? 'PASS ' : 'FAIL ') +
       ok('revived and playing', await f.evaluate(() => Game.state === 'play' && Game.aliveCount() > 0))
       await f.evaluate(() => { Game.run.lastStand = true; Game.run.shieldUntil = 0; for (const s of Game.squad) Game.damageSoldier(s, 999) }); await f.waitForTimeout(1700)
       ok('revive only once per run', await f.evaluate(() => U.$('#dead').hidden && !U.$('#results').hidden))
+      await f.evaluate(() => { Game.start(3); Game.run.lastStand = true; Game.run.shieldUntil = 0; for (const s of Game.squad) Game.damageSoldier(s, 9999) }); await f.waitForTimeout(1700)
+      ok('no revive ad on the next defeat (3 minute gap)', await f.evaluate(() => U.$('#dead').hidden && !U.$('#results').hidden))
     } else ok('failed revive ad → no revive', await f.evaluate(() => Game.state !== 'play'))
   }
   // Platform mute setting wins.

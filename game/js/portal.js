@@ -63,6 +63,14 @@ const Portal = {
 
   get rewardedAvailable() { return this.on && this.adsOK && !this.noAdsBuild },
 
+  // Out-of-lives ads may not appear on every defeat: at most one offer every three minutes.
+  nextRevive: 0,
+  reviveOffer() {
+    if (!this.rewardedAvailable || performance.now() < this.nextRevive) return false
+    this.nextRevive = performance.now() + 180000
+    return true
+  },
+
   // Midgame ad at a natural break. Never before the first level of a visit.
   midgame() {
     if (!this.rewardedAvailable || this.levelsThisVisit < 1) return Promise.resolve(false)

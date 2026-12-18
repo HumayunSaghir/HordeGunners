@@ -54,6 +54,7 @@ const Game = {
     await Portal.init()
     Input.setTouch(Input.touchUI)
     this.quality = Save.d.quality >= 0 ? Save.d.quality : Input.touchUI ? 0 : 1
+    Sound.preload([this.firstVisit() ? 'battle' : 'menu'])
     LP.set(0.76, 'Building the street')
     await LP.frame()
     const canvas = U.$('#gl')
@@ -100,7 +101,8 @@ const Game = {
     // A brand-new player goes straight into sector 1: the first tap or drag is already play.
     // (Automated browsers keep the menu so the tests can drive it.)
     if (this.firstVisit()) this.start(1)
-    setTimeout(() => Sound.preload(), 300) // music downloads after the menu is up
+    Sound.prepare()
+    setTimeout(() => Sound.preload(), 300) // the other tracks download after the menu is up
     this.last = performance.now()
     requestAnimationFrame(t => this.loop(t))
   },
@@ -514,14 +516,13 @@ const Game = {
     s.hp -= d; s.hurtT = 0.3
     Sound.hurt()
     FX.shake = Math.max(FX.shake, 0.2)
-    FX.blood(s.x, 1.4, s.z - 0.2, 4)
+    for (let k = 0; k < 3; k++) FX.add(FX.smoke, s.x, 1.3, s.z - .2, U.rand(-1.3, 1.3), U.rand(.5, 1.8), U.rand(-1.5, .4), .35, .2, .55, 0xb9aa96, 0x6d655c, -3, 1, .7)
     UI.floatText('-' + Math.round(d), s.x, 2.4, s.z, '#ff5a4a', 0.9)
     UI.hurtFlash()
     if (s.hp <= 0) {
       s.hp = 0; s.alive = false; s.dieT = 0
       this.run.lost++
       Sound.fall()
-      World.blood(s.x, s.z, 1.6)
       this.layoutSquad(0)
       if (!this.aliveCount()) this.lose()
       else if(!this.run.raid && this.aliveCount()===1 && !this.run.lastStand){
@@ -1337,7 +1338,7 @@ const Game = {
     Portal.gameplay(false)
     setTimeout(() => {
       if (this.state !== 'dead') return
-      if (Portal.rewardedAvailable && !this.run.revived) UI.showDead()
+      if (!this.run.revived && Portal.reviveOffer()) UI.showDead()
       else this.giveUp()
     }, 1500)
   },

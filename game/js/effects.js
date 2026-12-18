@@ -139,9 +139,9 @@ const FX = {
     }
   },
   smokePuff(x, y, z) { this.add(this.smoke, x + U.rand(-0.2, 0.2), y, z + U.rand(-0.2, 0.2), U.rand(-0.2, 0.2), U.rand(1, 1.6), U.rand(-0.1, 0.2), U.rand(2.2, 3.2), 0.8, 3.2, 0x2a2026, 0x3a3036, 0, 0.2, 0.45) },
-  // Bullet impact on a zombie: a small spray of dark blood.
+  // Bullet impact on a zombie: a small spray of dark green goo.
   blood(x, y, z, n) {
-    for (let k = 0; k < (n || 3); k++) this.add(this.smoke, x, y, z, U.rand(-1.5, 1.5), U.rand(0.5, 2.5), U.rand(-2.5, 0.5), U.rand(0.25, 0.45), 0.18, 0.5, 0x8a0a0a, 0x3a0404, -9, 1, 0.9)
+    for (let k = 0; k < (n || 3); k++) this.add(this.smoke, x, y, z, U.rand(-1.5, 1.5), U.rand(0.5, 2.5), U.rand(-2.5, 0.5), U.rand(0.25, 0.45), 0.18, 0.5, 0x5f7a1c, 0x222c0c, -9, 1, 0.9)
   },
   spark(x, y, z, color) {
     const G = this.glow
@@ -154,8 +154,8 @@ const FX = {
   // Zombie death: a burst of blood, more for big ones.
   burst(x, z, type, big) {
     const h = big ? 4 : type === 2 ? 1.8 : 1.3, n = big ? 26 : type === 2 ? 12 : 6
-    for (let k = 0; k < n; k++) this.add(this.smoke, x + U.rand(-0.2, 0.2), h * U.rand(0.6, 1), z, U.rand(-2.5, 2.5) * (big ? 2 : 1), U.rand(1, 4), U.rand(-2.5, 1.5) * (big ? 2 : 1), U.rand(0.3, 0.6), big ? 0.5 : 0.25, big ? 1.4 : 0.7, 0x9a0c0a, 0x3a0404, -10, 0.8, 0.9)
-    if (big) this.debris(x, 2, z, 12, [0x3a1414, 0x5a2a24, 0x2a1a1a], 6, 0.3)
+    for (let k = 0; k < n; k++) this.add(this.smoke, x + U.rand(-0.2, 0.2), h * U.rand(0.6, 1), z, U.rand(-2.5, 2.5) * (big ? 2 : 1), U.rand(1, 4), U.rand(-2.5, 1.5) * (big ? 2 : 1), U.rand(0.3, 0.6), big ? 0.5 : 0.25, big ? 1.4 : 0.7, 0x66831f, 0x222c0c, -10, 0.8, 0.9)
+    if (big) this.debris(x, 2, z, 12, [0x2c3316, 0x46502a, 0x22261a], 6, 0.3)
   },
   breakSteel(x,z,blast){
     const D=this.deb,start=D.n
