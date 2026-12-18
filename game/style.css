@@ -487,8 +487,6 @@ button:focus-visible,input:focus-visible {outline:3px solid #fff;outline-offset:
 }
 
 /* Progressive menu: NEW tags and the next-unlock teaser. */
-#mNext {text-align:center;font:700 .78em/1.2 Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:#ffb07a;min-height:1em}
-#mNext:empty {display:none}
 #menu .btn.isNew::after {content:'NEW';position:absolute;top:-7px;right:0;padding:1px 5px;border-radius:2px;background:#ffd23a;color:#1a1206;font:900 10px/14px var(--heavy);letter-spacing:.05em;animation:newTag 1s ease-in-out infinite}
 @keyframes newTag {50% {opacity:.5}}
 #menu .modes .btn {position:relative}
@@ -538,3 +536,11 @@ button:focus-visible,input:focus-visible {outline:3px solid #fff;outline-offset:
 @media(min-width:700px) and (min-height:1000px){
  body.touch #menu .modes .btn,body.touch #menu .mrow .btn{font-size:15px;min-height:60px}
 }
+
+/* Locked menu buttons: grey, with a padlock and the level that opens them. */
+#menu .btn.locked,#menu .mrow .btn.locked,#menu .mrow .btn.locked:hover{color:#8d999f;cursor:default}
+#menu .modes .btn.locked,#menu .modes .btn.locked:hover{background:#10181ee0;border-color:#ffffff1f}
+#menu .btn.locked .mark{color:#66737a}
+#menu .btn.locked .badge{display:none}
+#menu .btn.locked::after{content:attr(data-lock);position:absolute;top:-7px;right:0;padding:1px 5px 1px 16px;border-radius:2px;color:#e3eaed;font:800 10px/14px var(--font);letter-spacing:.02em;white-space:nowrap;background:#3a474f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3.5 6V4a2.5 2.5 0 0 1 5 0v2' fill='none' stroke='%23e3eaed' stroke-width='1.6'/%3E%3Crect x='1.5' y='6' width='9' height='7' rx='1' fill='%23e3eaed'/%3E%3C/svg%3E") 4px 50%/9px 11px no-repeat}
+#menu #bField.locked{border-color:#ffffff1f}

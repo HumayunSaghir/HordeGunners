@@ -92,7 +92,7 @@ Phone over Wi-Fi: `node dev/serve.cjs 8080`, then open the printed address.
 
 ## First session and menu (19 Dec 2026)
 - First visit: a new save (no plays, sector 1) skips the menu and starts sector 1 at once (`Game.firstVisit()`). Automated browsers (navigator.webdriver) keep the menu.
-- The menu opens up as the campaign advances (`UI.unlocks`): Upgrades and Daily gift at sector 2, Missions 3, Route 4, Field ops 6, Daily raid 8, Survival 11. Each new button shows a NEW tag until opened (`Save.d.seen`), and a line under Deploy names the next unlock. Tests open everything via `window.__allUnlocked` in `dev/lib.cjs`; `dev/smoke.cjs` checks the gating itself.
+- The menu opens up as the campaign advances (`UI.unlocks`): Upgrades and Daily gift at sector 2, Missions 3, Route 4, Field ops 6, Daily raid 8, Survival 11. Each new button shows a NEW tag until opened (`Save.d.seen`), and locked buttons stay visible in grey with a padlock and their level (tapping one shows a toast). Tests open everything via `window.__allUnlocked` in `dev/lib.cjs`; `dev/smoke.cjs` checks the gating itself.
 - Free supply crate in the menu bar from sector 3: 40 + 15 × sector coins (sector capped at 60), refills 3 hours after each claim (`Save.d.chestAt`, minutes).
 - Early results screens (up to sector 4) pulse the Upgrades button when something is affordable.
 

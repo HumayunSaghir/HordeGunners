@@ -96,7 +96,11 @@ const UI = {
       if (c) { this.toast('Supply crate · +' + c + ' coins · next in 3 h'); this.coinBurst(U.$('#bChest')); Sound.coin() }
       this.showMenu()
     })
-    for (const [id] of this.unlocks) U.$(id).addEventListener('click', () => this.seenUnlock(id), true)
+    for (const [id, name, at] of this.unlocks) U.$(id).addEventListener('click', e => {
+      if (!U.$(id).classList.contains('locked')) return this.seenUnlock(id)
+      e.stopImmediatePropagation()
+      this.toast(name + ' · Opens at level ' + at)
+    }, true)
     on('#bRoute',()=>this.showRoute())
     on('#routeBack',()=>this.showMenu())
     on('#tourPrev',()=>this.showRoute(this.tour-1))
@@ -199,24 +203,19 @@ const UI = {
     this.gateMenu()
     U.$('#bChest').hidden = !Game.chestReady()
   },
-  // Features open one at a time as the campaign advances, so a new player sees one clear choice.
+  // Features open one at a time as the campaign advances. Locked ones stay visible in grey with their level.
   unlocks: [['#bHangar','Upgrades',2],['#bDaily','Daily gift',2],['#bMissions','Goals',3],['#bRoute','Map',4],
     ['#bField','Missions',6],['#bRaid','Daily battle',8],['#bSurvival','Survival',11]],
   gateMenu() {
     const d = Save.d
-    let next = null
     this.unlocks.forEach(([id, name, at], i) => {
-      const el = U.$(id), open = d.level >= at || window.__allUnlocked // (automated tests only)
-      el.hidden = !open
+      const el = U.$(id), open = d.level >= at || !!window.__allUnlocked // (automated tests only)
+      el.classList.toggle('locked', !open)
       el.classList.toggle('isNew', open && !(d.seen & (1 << i)))
-      if (!open && !next) next = [name, at]
+      el.setAttribute('aria-disabled', String(!open))
+      if (open) el.removeAttribute('data-lock')
+      else el.dataset.lock = 'Level ' + at
     })
-    for (const row of ['.modes', '.mrow']) {
-      const box = U.$('#menu ' + row), n = [...box.children].filter(b => !b.hidden).length
-      box.hidden = !n
-      box.style.gridTemplateColumns = 'repeat(' + Math.max(1, n) + ',1fr)'
-    }
-    U.$('#mNext').textContent = next ? 'Next unlock · ' + next[0] + ' at level ' + String(next[1]).padStart(2, '0') : ''
   },
   seenUnlock(id) {
     const i = this.unlocks.findIndex(u => u[0] === id)

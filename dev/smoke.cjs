@@ -13,10 +13,11 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
   ok('menu visible, HUD hidden', await p.evaluate(() => !U.$('#menu').hidden && U.$('#hud').hidden))
   // Progressive menu, NEW tags, the free crate and the first-visit start.
   const gate = await p.evaluate(() => {
-    const vis = () => UI.unlocks.map(u => u[0]).filter(id => !U.$(id).hidden).join(',')
+    const vis = () => UI.unlocks.map(u => u[0]).filter(id => !U.$(id).classList.contains('locked')).join(',')
     window.__allUnlocked = false
     const keep = { ...Save.d }
-    Save.d.level = 1; UI.showMenu(); const a = vis() + '|' + U.$('#mNext').textContent + '|' + U.$('#bChest').hidden
+    Save.d.level = 1; UI.showMenu(); U.$('#bSurvival').click()
+    const a = vis() + '|' + UI.unlocks.every(u => !U.$(u[0]).hidden) + '|' + U.$('#bSurvival').dataset.lock + '|' + UI.current + '|' + U.$('#toast').textContent + '|' + U.$('#bChest').hidden
     Save.d.level = 6; Save.d.seen = 0; UI.showMenu(); const b = vis() + '|' + U.$('#bField').classList.contains('isNew')
     U.$('#bField').click(); UI.hideAll(); UI.showMenu(); const c = U.$('#bField').classList.contains('isNew') + '|' + U.$('#bHangar').classList.contains('isNew')
     const before = Save.d.coins; U.$('#bChest').click(); const d = (Save.d.coins - before) + '|' + U.$('#bChest').hidden + '|' + Game.chestReady()
@@ -25,7 +26,7 @@ const ff = (p, max = 240) => p.evaluate(async max => { for (let i = 0; i < 60 * 
     Object.assign(Save.d, keep); window.__allUnlocked = true; UI.hideAll(); UI.showMenu()
     return [a, b, c, d, e, f]
   })
-  ok('new players see only Play, with the next unlock named', gate[0] === '|Next unlock · Upgrades at level 02|true', gate[0])
+  ok('new players see every button, locked ones name their level and do not open', gate[0] === '|true|Level 11|menu|Survival · Opens at level 11|true', gate[0])
   ok('level 6 opens Upgrades to Missions with NEW tags', gate[1] === '#bHangar,#bDaily,#bMissions,#bRoute,#bField|true', gate[1])
   ok('opening a feature clears only its NEW tag', gate[2] === 'false|true', gate[2])
   ok('free crate pays once, then waits', /^\d+\|true\|false$/.test(gate[3]) && +gate[3].split('|')[0] > 0, gate[3])
