@@ -15,6 +15,20 @@ async function test(){
       Game.squadX=-4
       for(const s of Game.squad)s.fireT=5
       for(let i=0;i<120;i++)Game.step(1/60)
+      const checkRail=z=>{
+        if(z.z<=Bridge.railFront && z.x-Ents.railRadius(z)<Bridge.railEdge-1e-6)throw Error('Zombie crossed reward rail')
+      }
+      Ents.live.forEach(checkRail)
+      const pinned=Ents.live[0], falling=Ents.live[1]
+      for(const z of [pinned,falling]){
+        z.x=-4.25;z.z=-14;z.pushX=-35
+      }
+      Game.killZombie(falling)
+      for(let i=0;i<25;i++){
+        Game.step(1/60)
+        Ents.live.forEach(checkRail)
+        checkRail(falling)
+      }
       results.noShots=Game.run.rail===0 && Game.run.rewards===0
       const shoot=()=>{
         Bullets.spawn(-5.9,1,-4,0,-110,1,999,4,5,0)

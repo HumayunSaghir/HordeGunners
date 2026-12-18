@@ -227,7 +227,7 @@ const Game = {
     this.squadX = U.damp(this.squadX, 0, 3, dt)
     this.layoutSquad(dt)
     this.menuT -= dt
-    if (this.menuT <= 0 && Ents.live.length < 24) { this.menuT = U.rand(1.2, 2.6); const z = Ents.spawnZombie(Math.random() < 0.2 ? 2 : 0, U.rand(-5, 5), -46, 1); if (z) z.speed = U.rand(0.7, 1.0) }
+    if (this.menuT <= 0 && Ents.live.length < 24) { this.menuT = U.rand(1.2, 2.6); const z = Ents.spawnZombie(Math.random() < 0.2 ? 2 : 0, U.rand(-3.75, 5), -46, 1); if (z) z.speed = U.rand(0.7, 1.0) }
     for (let i = Ents.live.length - 1; i >= 0; i--) {
       const zb = Ents.live[i], t = ZTYPES[zb.type]
       if (zb.guard) {
@@ -259,7 +259,7 @@ const Game = {
     Sound.setMusic('menu')
     this.rebuildSquad(Save.d.squad, 0, 'idle')
     this.squadX = 0; this.menuT = 0
-    for (let i = 0; i < 5; i++) { const z = Ents.spawnZombie(0, U.rand(-5, 5), U.rand(-44, -22), 1); if (z) z.speed = U.rand(0.7, 1.0) }
+    for (let i = 0; i < 5; i++) { const z = Ents.spawnZombie(0, U.rand(-3.75, 5), U.rand(-44, -22), 1); if (z) z.speed = U.rand(0.7, 1.0) }
     for (let i = 0; i < 15; i++) {
       const z = Ents.spawnZombie(i === 0 ? 2 : 0, i === 0 ? 1.45 : (i%5-2)*1.9, i === 0 ? -2.8 : -6-i*.72, 1)
       if (!z) continue
@@ -480,7 +480,7 @@ const Game = {
     for(let row=0;row<rows;row++)for(let j=0;j<10;j++){
       const flank=flanks.find(f=>row>=f.row && row<f.row+Math.min(5,1+n) && j===(f.side<0?0:9))
       const runner=!flank && row>=15 && r()<Math.min(.25,.04*n)
-      ev.push({t:0,k:'z',type:0,x:-4.21+j*.94+R(-.34,.34),
+      ev.push({t:0,k:'z',type:0,x:-3.91+j*.91+R(-.25,.25),
         z:-10.2-row*1.25+R(-.46,.46)-(j>=7?2.15:0),
         rushAt:flank?flank.at+(row-flank.row)*.42:runner?R(4,dur*.64):0,
         rushSide:flank?.side, rushType:flank && n>4?3:1})
@@ -637,6 +637,8 @@ const Game = {
     Grid.build(Ents.live)
     this.sepFlip = !this.sepFlip
     if (this.sepFlip) this.separate()
+    // Crowd pressure can move walkers, attackers and runners after steering.
+    if(!run.raid)for(const z of Ents.live)Ents.keepOffRail(z)
     Bullets.update(h, this)
     this.updateBlasts(h)
     this.updateCrates(h)
@@ -724,6 +726,12 @@ const Game = {
         dirx=U.lerp(dirx,side,steer)
         dirz=Math.min(dirz,Math.sqrt(1-dirx*dirx))
         if(gap<zb.r)dirz=Math.min(dirz,.18)
+      }
+      if(!this.run.raid && zb.x<-3.4 && zb.z<Bridge.railFront){
+        const gap=zb.x-Bridge.railEdge-Ents.railRadius(zb)
+        // Ease into a path parallel to the rail before reaching the boundary.
+        dirx=Math.max(dirx,U.clamp((.12-gap)*.65,-1,.16))
+        dirz=Math.sqrt(Math.max(.05,1-dirx*dirx))
       }
       zb.vx = U.damp(zb.vx, dirx * v, 5, h)
       zb.x = U.clamp(zb.x + zb.vx * h, -5.6, 5.6)

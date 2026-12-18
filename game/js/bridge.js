@@ -68,7 +68,7 @@ const Infected = {
     }
     const offsets=[],d=new T.Object3D()
     for(let i=0;i<680;i++){
-      d.position.set(-4.95+i%15*.77+wr(-.24,.24),1.02,-29-Math.floor(i/15)*.88+wr(-.42,.42))
+      d.position.set(-3.98+i%15*.69+wr(-.24,.24),1.02,-29-Math.floor(i/15)*.88+wr(-.42,.42))
       d.scale.setScalar(wr(.93,1.14));d.updateMatrix()
       field.setMatrixAt(i,d.matrix);offsets.push(WR()*48)
       field.setColorAt(i,new T.Color().setHSL(WR(),.13,wr(.52,.88)))
@@ -148,6 +148,9 @@ const Infected = {
 
 // Daylight viaduct over a drowned city.
 const Bridge = {
+  railX:-5.97, railWidth:1.72, railStart:-4.95,
+  get railEdge(){return this.railX+this.railWidth/2},
+  get railFront(){return this.railStart+.18},
   build(scene){
     scene.background=new T.Color(0x9bd0ed)
     scene.fog=new T.FogExp2(0x819aa9,.014)
@@ -225,10 +228,10 @@ const Bridge = {
 
     const blue=[]
     for(let j=0;j<192;j++){
-      const z=-4.95-j*.48
-      blue.push(Geo.P(Geo.box(1.68,1.8,.36),0x018aa8,-5.97,.92,z))
-      blue.push(Geo.P(Geo.box(1.72,.05,.13),0x147c9b,-5.97,1.933,z-.207))
-      blue.push(Geo.P(Geo.box(1.72,.16,.35),0x74eaff,-5.97,1.88,z))
+      const z=this.railStart-j*.48
+      blue.push(Geo.P(Geo.box(1.68,1.8,.36),0x018aa8,this.railX,.92,z))
+      blue.push(Geo.P(Geo.box(this.railWidth,.05,.13),0x147c9b,this.railX,1.933,z-.207))
+      blue.push(Geo.P(Geo.box(this.railWidth,.16,.35),0x74eaff,this.railX,1.88,z))
     }
     this.rail=mesh(blue,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}))
     this.rail.castShadow=true

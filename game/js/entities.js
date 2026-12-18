@@ -117,6 +117,20 @@ const Ents = {
 
   // Writes every zombie (alive and falling) into its crowd.
   renderZombies() { Infected.render(this) },
+  // Include the arm swing and shoulder width of the animated model.
+  railRadius(z){return Math.max(z.r,.65*z.scale*z.sx)},
+  keepOffRail(z){
+    if(z.x>-3.4 || Game.run?.raid)return
+    const radius=this.railRadius(z)
+    const past=Math.max(0,z.z-Bridge.railFront)
+    if(past>=radius)return
+    // Round the end so an infected can still reach a gunner beside the target.
+    const edge=Bridge.railEdge+Math.sqrt(radius*radius-past*past)
+    if(z.x>=edge)return
+    z.x=edge
+    z.vx=Math.max(0,z.vx)
+    z.pushX=Math.max(0,z.pushX)
+  },
   impulseStep(z,h){
     if(!z.pushX && !z.pushZ)return
     const decay=Math.exp(-6*h),step=(1-decay)/6
@@ -130,6 +144,7 @@ const Ents = {
       zb.dying += h
       zb.animT += h * (1.06 + .12*(zb.id%4))
       zb.z -= h * Math.max(0,1-zb.dying*3) * (zb.type === 2 ? .7 : 2.1)
+      this.keepOffRail(zb)
       if (zb.dying > 2.1) zb.y -= h * 0.9
       if (zb.dying > 3.0) { zb.dying = 0; this.dying[i] = this.dying[this.dying.length - 1]; this.dying.pop() }
     }
